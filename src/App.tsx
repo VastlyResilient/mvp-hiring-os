@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { CheckCircle2, Lightbulb, MapPin, Menu, X } from 'lucide-react';
+import { CheckCircle2, X } from 'lucide-react';
 import {
   ActivityPost,
   Candidate,
@@ -24,7 +24,6 @@ import { CandidatesView } from './components/CandidatesView';
 import { MessagesView } from './components/MessagesView';
 import { ActivityView } from './components/ActivityView';
 import { TasksView } from './components/TasksView';
-import { HiringPulseView } from './components/HiringPulseView';
 
 interface ToastNotice {
   id: number;
@@ -33,31 +32,13 @@ interface ToastNotice {
   onAction?: () => void;
 }
 
-const TAB_TITLES: Record<TabId, { title: string; subtitle: string }> = {
-  studio: {
-    title: 'Job Studio',
-    subtitle: 'Automated LinkedIn parsing & CT platform-native distribution',
-  },
-  candidates: {
-    title: 'Candidates',
-    subtitle: 'AI Talent Radar & Fairfield County HVAC retention analytics',
-  },
-  messages: {
-    title: 'Messages',
-    subtitle: 'Job-listing-organized inbox with pinned screening Q&A',
-  },
-  activity: {
-    title: 'Activity',
-    subtitle: 'Post engagement ratings, CT reach & live community comments',
-  },
-  tasks: {
-    title: 'To-Do Tasks',
-    subtitle: 'Who texted, messaged, or needs a callback from Matt or Office',
-  },
-  pulse: {
-    title: 'Hiring Pulse',
-    subtitle: 'Pipeline velocity, Fairfield County CT wage benchmarks & interviews',
-  },
+const TAB_TITLES: Record<TabId, string> = {
+  studio: 'Post Jobs',
+  candidates: 'Candidates',
+  messages: 'Messages',
+  activity: 'Activity',
+  tasks: 'Tasks',
+  pulse: 'Post Jobs',
 };
 
 export function App() {
@@ -71,7 +52,7 @@ export function App() {
   const [automationTrigger, setAutomationTrigger] = useState<number>(0);
   const [isAutomating, setIsAutomating] = useState<boolean>(false);
 
-  // Core shared application state across all 6 screens
+  // Core shared application state across screens
   const [candidates, setCandidates] = useState<Candidate[]>(INITIAL_CANDIDATES);
   const [selectedCandidateId, setSelectedCandidateId] = useState<string>(
     INITIAL_CANDIDATES[0].id
@@ -92,7 +73,7 @@ export function App() {
       setToast({ id, message, actionLabel, onAction });
       window.setTimeout(() => {
         setToast((current) => (current && current.id === id ? null : current));
-      }, 4200);
+      }, 4000);
     },
     []
   );
@@ -100,7 +81,7 @@ export function App() {
   // Live sidebar badges
   const badges = useMemo(() => {
     const unreadMessages = conversations.reduce((sum, c) => sum + c.unreadCount, 0);
-    const openUrgentOrAllTasks = tasks.filter((t) => !t.completed).length;
+    const openTasks = tasks.filter((t) => !t.completed).length;
     const topCandidates = candidates.filter((c) => c.matchScore >= 90).length;
     const unansweredComments = posts.reduce(
       (sum, p) => sum + p.comments.filter((cm) => !cm.replied).length,
@@ -110,29 +91,24 @@ export function App() {
       candidates: topCandidates,
       messages: unreadMessages,
       activity: unansweredComments,
-      tasks: openUrgentOrAllTasks,
+      tasks: openTasks,
     };
   }, [candidates, conversations, posts, tasks]);
 
-  // Demo bar actions
-  const handleSelectPreset = useCallback((presetId: string) => {
-    setActivePresetId(presetId);
-    setActiveTab('studio');
-  }, []);
-
+  // Run Demo action in top bar
   const handleWatchLiveAutomation = useCallback(() => {
     setActiveTab('studio');
     setAutomationTrigger((n) => n + 1);
   }, []);
 
-  // Job Studio publish -> pushes real posts into Activity
+  // Job Studio publish -> pushes live posts into Activity
   const handlePublishDrafts = useCallback(
     (newPosts: ActivityPost[]) => {
       if (newPosts.length === 0) return;
       setPosts((prev) => [...newPosts, ...prev]);
       showToast(
-        `Added ${newPosts.length} live local campaigns to Activity`,
-        'Open Activity',
+        `Added ${newPosts.length} live local posts to Activity`,
+        'View Activity',
         () => setActiveTab('activity')
       );
     },
@@ -147,7 +123,7 @@ export function App() {
       );
       const found = candidates.find((c) => c.id === id);
       if (found) {
-        showToast(`${found.name} moved to "${stage}"`);
+        showToast(`${found.name} moved to ${stage}`);
       }
     },
     [candidates, showToast]
@@ -216,7 +192,10 @@ export function App() {
       const labelMap: Record<TaskCategory, { channel: string; prefix: string }> = {
         call: { channel: 'Outbound Call', prefix: 'Call' },
         'sms-inbound': { channel: 'Text Matt (SMS)', prefix: 'Text' },
-        'message-inbound': { channel: `Message (${candidate.sourcePlatform})`, prefix: 'Reply to' },
+        'message-inbound': {
+          channel: `Message (${candidate.sourcePlatform})`,
+          prefix: 'Reply to',
+        },
         email: { channel: 'Email Follow-Up', prefix: 'Email' },
       };
 
@@ -368,117 +347,63 @@ export function App() {
       setTasks((prev) =>
         prev.map((t) => (t.id === taskId ? { ...t, assignee } : t))
       );
-      showToast(`Assigned task to ${assignee}`);
+      showToast(`Assigned to ${assignee}`);
     },
     [showToast]
   );
 
-  // Contextual "Try this now" inside LightBulbModal
+  // Contextual "Try it now" inside LightBulbModal
   const handleLightBulbQuickAction = useCallback(
     (tab: TabId) => {
-      setActiveTab(tab);
-      if (tab === 'studio') {
+      const resolvedTab: TabId = tab === 'pulse' ? 'studio' : tab;
+      setActiveTab(resolvedTab);
+      if (resolvedTab === 'studio') {
         setAutomationTrigger((n) => n + 1);
-      } else if (tab === 'candidates') {
+      } else if (resolvedTab === 'candidates') {
         setSelectedCandidateId(candidates[0]?.id || INITIAL_CANDIDATES[0].id);
-      } else if (tab === 'messages') {
-        const unread = conversations.find((c) => c.unreadCount > 0) || conversations[0];
+      } else if (resolvedTab === 'messages') {
+        const unread =
+          conversations.find((c) => c.unreadCount > 0) || conversations[0];
         if (unread) {
           setActiveThreadId(unread.id);
         }
-      } else if (tab === 'pulse') {
-        setActiveTab('studio');
       }
     },
     [candidates, conversations]
   );
 
-  const headerMeta = TAB_TITLES[activeTab];
-  const currentGuide = LIGHTBULB_GUIDES[activeTab];
+  const currentTab: TabId = activeTab === 'pulse' ? 'studio' : activeTab;
+  const currentGuide = LIGHTBULB_GUIDES[currentTab];
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-[#0F172A]">
-      {/* Left Sidebar Rail (248px fixed on desktop, drawer on mobile) */}
+    <div className="min-h-screen bg-[#FAFAFA] text-[#0F172A]">
+      {/* Slim 216px Pure White Sidebar Rail */}
       <Sidebar
-        activeTab={activeTab}
+        activeTab={currentTab}
         onSelectTab={setActiveTab}
         badges={badges}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
-        onOpenLightBulb={() => setLightBulbOpen(true)}
       />
 
       {/* Main Content Shell */}
-      <div className="flex min-h-screen flex-col lg:pl-[248px]">
-        {/* Persistent Sleek Demo Mode Bar */}
+      <div className="flex min-h-screen flex-col lg:pl-[216px]">
+        {/* Single Clean 60px Top Header Bar */}
         <DemoModeBar
+          pageTitle={TAB_TITLES[currentTab]}
           demoMode={demoMode}
           onToggleDemoMode={() => setDemoMode((prev) => !prev)}
-          activePresetId={activePresetId}
-          onSelectPreset={handleSelectPreset}
           onWatchLiveAutomation={handleWatchLiveAutomation}
           isAutomating={isAutomating}
+          onOpenLightBulb={() => setLightBulbOpen(true)}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          guideTooltip={currentGuide?.headline}
         />
 
-        {/* Crisp White Top Header */}
-        <header className="sticky top-0 z-20 border-b border-[#E5E7EB] bg-white px-4 py-3.5 sm:px-6">
-          <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                aria-label="Open navigation menu"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] bg-white text-slate-600 hover:bg-slate-50 lg:hidden"
-              >
-                <Menu className="h-4 w-4" />
-              </button>
-
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h1 className="truncate text-[18px] font-semibold tracking-tight text-[#0F172A]">
-                    {headerMeta.title}
-                  </h1>
-                  <span className="hidden rounded-md bg-[#F3F4F6] px-2 py-0.5 text-[11px] font-medium text-slate-600 sm:inline-block">
-                    MVP Plumbing &amp; Heating
-                  </span>
-                </div>
-                <p className="truncate text-[12.5px] text-slate-500">
-                  {headerMeta.subtitle}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-2.5">
-              {/* Trumbull HQ Status Pill */}
-              <div className="hidden items-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3 py-1.5 text-[12px] text-slate-600 md:flex">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                <MapPin className="h-3.5 w-3.5 text-[#DC1B16]" />
-                <span className="font-medium text-[#0F172A]">Trumbull HQ</span>
-                <span className="text-slate-400">·</span>
-                <span>383 Unity Rd</span>
-              </div>
-
-              {/* Prominent Contextual Light Bulb Button */}
-              <button
-                type="button"
-                onClick={() => setLightBulbOpen(true)}
-                title={currentGuide?.headline || 'What does this screen do?'}
-                className="inline-flex items-center gap-2 rounded-lg border border-amber-300/90 bg-amber-50/70 px-3 py-1.5 text-[12.5px] font-semibold text-amber-900 shadow-subtle transition-colors hover:border-amber-400 hover:bg-amber-100/80"
-              >
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-400/25 text-amber-700">
-                  <Lightbulb className="h-3.5 w-3.5" />
-                </span>
-                <span className="hidden sm:inline">What does this screen do?</span>
-                <span className="sm:hidden">Guide</span>
-              </button>
-            </div>
-          </div>
-        </header>
-
         {/* Active Screen Viewport */}
-        <main className="flex-1 px-4 py-6 sm:px-6">
-          <div className="mx-auto max-w-[1440px]">
-            {activeTab === 'studio' && (
+        <main className="flex-1 px-4 py-7 sm:px-6">
+          <div className="mx-auto max-w-[1320px]">
+            {currentTab === 'studio' && (
               <JobStudioView
                 demoMode={demoMode}
                 activePresetId={activePresetId}
@@ -490,7 +415,7 @@ export function App() {
               />
             )}
 
-            {activeTab === 'candidates' && (
+            {currentTab === 'candidates' && (
               <CandidatesView
                 candidates={candidates}
                 selectedCandidateId={selectedCandidateId}
@@ -501,7 +426,7 @@ export function App() {
               />
             )}
 
-            {activeTab === 'messages' && (
+            {currentTab === 'messages' && (
               <MessagesView
                 conversations={conversations}
                 activeThreadId={activeThreadId}
@@ -511,7 +436,7 @@ export function App() {
               />
             )}
 
-            {activeTab === 'activity' && (
+            {currentTab === 'activity' && (
               <ActivityView
                 posts={posts}
                 onReplyComment={handleReplyComment}
@@ -519,7 +444,7 @@ export function App() {
               />
             )}
 
-            {activeTab === 'tasks' && (
+            {currentTab === 'tasks' && (
               <TasksView
                 tasks={tasks}
                 onToggleTask={handleToggleTask}
@@ -527,31 +452,22 @@ export function App() {
                 onAssignTask={handleAssignTask}
               />
             )}
-
-            {activeTab === 'pulse' && (
-              <HiringPulseView
-                candidates={candidates}
-                posts={posts}
-                tasks={tasks}
-                onNavigateTab={setActiveTab}
-              />
-            )}
           </div>
         </main>
       </div>
 
-      {/* Contextual Light Bulb Modal */}
+      {/* Calm Light Bulb Screen Guide Modal */}
       <LightBulbModal
         isOpen={lightBulbOpen}
-        activeTab={activeTab}
+        activeTab={currentTab}
         onClose={() => setLightBulbOpen(false)}
         onNavigateTab={setActiveTab}
         onTryQuickAction={handleLightBulbQuickAction}
       />
 
-      {/* Clean Non-Intrusive Toast Notification */}
+      {/* Minimal Toast Notification */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 shadow-elevated">
+        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-xl border border-[#EBEBEB] bg-white px-4 py-3 shadow-elevated">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
           <span className="text-[13px] font-medium text-[#0F172A]">
             {toast.message}
@@ -563,7 +479,7 @@ export function App() {
                 toast.onAction?.();
                 setToast(null);
               }}
-              className="rounded-md bg-[#EFF6FF] px-2.5 py-1 text-[12px] font-semibold text-[#0E6BB5] hover:bg-[#0E6BB5] hover:text-white"
+              className="text-[12.5px] font-semibold text-[#0E6BB5] hover:underline"
             >
               {toast.actionLabel}
             </button>

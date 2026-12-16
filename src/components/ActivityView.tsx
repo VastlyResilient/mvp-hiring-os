@@ -187,7 +187,7 @@ export function ActivityView({
       {/* Signature Bento Pro Overview Card: #F6F6F6 Nested 3-Stat Strip (First Stat Elevated White) */}
       <section className="bg-white border border-[#EFEFEF] rounded-[24px] shadow-[0_2px_12px_rgba(15,23,42,0.03)] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <h2 className="text-[16px] font-semibold tracking-tight text-[#1A1D1F]">
+          <h2 className="text-[17px] font-semibold tracking-tight text-[#111111]">
             Live Reach Overview
           </h2>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F6F6F6] px-3 py-1 text-[12px] font-medium text-[#6F767E]">
@@ -198,14 +198,14 @@ export function ActivityView({
 
         <div className="rounded-[20px] bg-[#F6F6F6] p-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
           {/* Stat 1: Elevated Pure-White Inner Card */}
-          <div className="rounded-[16px] bg-white border border-[#EFEFEF]/80 shadow-[0_4px_16px_rgba(15,23,42,0.05)] px-5 py-4">
+          <div className="rounded-[16px] bg-white border border-[#EFEFEF]/80 shadow-[0_2px_10px_rgba(15,23,42,0.04)] px-5 py-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[13px] font-medium text-[#6F767E]">Avg Engagement</span>
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+              <span className="rounded-full bg-[#ECFDF3] px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D]">
                 Top 5% CT
               </span>
             </div>
-            <div className="mt-2.5 text-[28px] font-semibold tracking-tight text-[#1A1D1F] tabular-nums leading-none">
+            <div className="mt-2.5 text-[30px] font-semibold tracking-tight text-[#111111] tabular-nums leading-none">
               {metrics.avgEngagement.toFixed(1)}
               <span className="ml-1 text-[15px] font-normal text-[#9A9FA5]">/ 10</span>
             </div>
@@ -214,7 +214,7 @@ export function ActivityView({
           {/* Stat 2: Soft Recessed on #F6F6F6 */}
           <div className="rounded-[16px] px-5 py-4">
             <div className="text-[13px] font-medium text-[#6F767E]">Local CT Views</div>
-            <div className="mt-2.5 text-[28px] font-semibold tracking-tight text-[#1A1D1F] tabular-nums leading-none">
+            <div className="mt-2.5 text-[30px] font-semibold tracking-tight text-[#111111] tabular-nums leading-none">
               {metrics.totalViews.toLocaleString()}
             </div>
           </div>
@@ -222,7 +222,7 @@ export function ActivityView({
           {/* Stat 3: Soft Recessed on #F6F6F6 */}
           <div className="rounded-[16px] px-5 py-4">
             <div className="text-[13px] font-medium text-[#6F767E]">Qualified Applicants</div>
-            <div className="mt-2.5 text-[28px] font-semibold tracking-tight text-[#1A1D1F] tabular-nums leading-none">
+            <div className="mt-2.5 text-[30px] font-semibold tracking-tight text-[#111111] tabular-nums leading-none">
               {metrics.totalQualified}
             </div>
           </div>
@@ -250,7 +250,7 @@ export function ActivityView({
                 className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] transition-all ${
                   active
                     ? 'border-[#1A1D1F] bg-[#1A1D1F] text-white font-semibold shadow-sm'
-                    : 'border-[#EFEFEF] bg-white text-[#1A1D1F] hover:bg-[#F6F6F6] font-medium shadow-[0_2px_8px_rgba(15,23,42,0.03)]'
+                    : 'border-[#EFEFEF] bg-white text-[#111111] hover:bg-[#F6F6F6] font-medium shadow-[0_2px_8px_rgba(15,23,42,0.03)]'
                 }`}
               >
                 {tab.id === 'all' ? (
@@ -315,20 +315,18 @@ export function ActivityView({
                   {/* Left: Platform Icon + Group Name + Job Role + Timestamp */}
                   <div className="flex items-start gap-3.5 min-w-0 flex-1">
                     <div className="mt-0.5 shrink-0">
-                      {renderPlatformBadgeIcon(post.platform, 32)}
+                      {renderPlatformBadgeIcon(post.platform, 34)}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <a
-                          href={post.groupUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[15px] font-semibold text-[#1A1D1F] hover:text-[#0E6BB5] transition-colors"
-                        >
-                          <span className="truncate">{post.groupName}</span>
-                          <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#9A9FA5]" />
-                        </a>
-                      </div>
+                      <a
+                        href={post.groupUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-[15.5px] font-semibold tracking-tight text-[#111111] hover:text-[#0E6BB5] transition-colors max-w-full"
+                      >
+                        <span className="truncate">{post.groupName}</span>
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#9A9FA5]" />
+                      </a>
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-[#6F767E]">
                         <span className="truncate">{post.jobTitle}</span>
                         <span className="text-[#D1D5DB]">·</span>
@@ -339,12 +337,12 @@ export function ActivityView({
                     </div>
                   </div>
 
-                  {/* Right: Clean Tabular Metrics */}
-                  <div className="flex flex-wrap items-center gap-2 text-[12.5px] tabular-nums shrink-0 pl-11 lg:pl-0">
+                  {/* Right: Calm Tabular Metric Pills */}
+                  <div className="flex flex-wrap items-center gap-2 text-[12.5px] tabular-nums shrink-0 pl-12 lg:pl-0">
                     <span
                       className={`inline-flex items-center rounded-full px-3 py-1 font-semibold ${
                         post.engagementRating >= 9.0
-                          ? 'bg-emerald-50 text-emerald-700'
+                          ? 'bg-[#ECFDF3] text-[#15803D]'
                           : 'bg-[#EFF6FF] text-[#0E6BB5]'
                       }`}
                     >
@@ -352,21 +350,21 @@ export function ActivityView({
                     </span>
 
                     <span className="inline-flex items-center rounded-full bg-[#F6F6F6] px-3 py-1 text-[#6F767E]">
-                      <span className="font-semibold text-[#1A1D1F] mr-1">
+                      <span className="font-semibold text-[#111111] mr-1">
                         {post.views.toLocaleString()}
                       </span>
                       views
                     </span>
 
                     <span className="inline-flex items-center rounded-full bg-[#F6F6F6] px-3 py-1 text-[#6F767E]">
-                      <span className="font-semibold text-[#1A1D1F] mr-1">
+                      <span className="font-semibold text-[#111111] mr-1">
                         {post.interactions}
                       </span>
                       interactions
                     </span>
 
                     <span className="inline-flex items-center rounded-full bg-[#F6F6F6] px-3 py-1 text-[#6F767E]">
-                      <span className="font-semibold text-[#1A1D1F] mr-1">
+                      <span className="font-semibold text-[#111111] mr-1">
                         {post.qualifiedCount}
                       </span>
                       qualified
@@ -374,8 +372,8 @@ export function ActivityView({
                   </div>
                 </div>
 
-                {/* Clean Pill Action Strip: View Actual Post / Hide Post + Comments (N) */}
-                <div className="px-6 py-3 border-t border-[#F3F4F6] flex flex-wrap items-center justify-between gap-2.5">
+                {/* Clean Pill Action Strip: View Actual Post / Hide Post + Quick Reply (N) */}
+                <div className="px-6 py-3.5 border-t border-[#F3F4F6] flex flex-wrap items-center justify-between gap-2.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
@@ -384,7 +382,7 @@ export function ActivityView({
                       className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-[12.5px] font-medium transition-colors ${
                         isPostVisible
                           ? 'border-[#1A1D1F] bg-[#1A1D1F] text-white'
-                          : 'border-[#EFEFEF] bg-[#F6F6F6] text-[#1A1D1F] hover:bg-[#ECEEEF]'
+                          : 'border-transparent bg-[#F6F6F6] text-[#111111] hover:bg-[#ECEEEF]'
                       }`}
                     >
                       {isPostVisible ? (
@@ -406,12 +404,16 @@ export function ActivityView({
                       aria-expanded={isCommentsOpen}
                       className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-[12.5px] font-medium transition-colors ${
                         isCommentsOpen
-                          ? 'border-[#1A1D1F]/20 bg-[#EFEFEF] text-[#1A1D1F]'
-                          : 'border-[#EFEFEF] bg-white text-[#1A1D1F] hover:bg-[#F6F6F6]'
+                          ? 'border-[#1A1D1F]/15 bg-[#EFEFEF] text-[#111111]'
+                          : 'border-[#EFEFEF] bg-white text-[#111111] hover:bg-[#F6F6F6]'
                       }`}
                     >
                       <MessageSquare className="h-3.5 w-3.5 text-[#6F767E]" />
-                      <span>Comments ({post.commentsCount})</span>
+                      <span>
+                        {post.comments.length > 0
+                          ? `Quick Reply (${post.comments.length})`
+                          : 'Comments (0)'}
+                      </span>
                       {unansweredCount > 0 && (
                         <span
                           aria-label={`${unansweredCount} unanswered`}
@@ -458,7 +460,7 @@ export function ActivityView({
                 {/* Expandable Inline Comments & Reply Drawer */}
                 {isCommentsOpen && (
                   <div className="px-5 pb-5 pt-1 sm:px-6 sm:pb-6">
-                    <div className="rounded-[20px] bg-[#F6F6F6] p-4 sm:p-5 space-y-4">
+                    <div className="rounded-[20px] bg-[#F6F6F6] p-4 sm:p-5 space-y-3.5">
                       {post.comments.length === 0 ? (
                         <p className="text-[13px] text-[#6F767E]">
                           Direct job board listing — applicants apply privately and appear in
@@ -477,13 +479,7 @@ export function ActivityView({
                               className="rounded-[16px] bg-white border border-[#EFEFEF] p-4 space-y-2.5"
                             >
                               <div className="flex items-start gap-3">
-                                {commenterPhoto && !isRedditHandle ? (
-                                  <img
-                                    src={commenterPhoto}
-                                    alt={comment.author}
-                                    className="h-9 w-9 shrink-0 rounded-full object-cover object-top ring-1 ring-black/10"
-                                  />
-                                ) : isRedditHandle ? (
+                                {isRedditHandle ? (
                                   <RedditSnooAvatar
                                     handle={comment.author}
                                     size={34}
@@ -505,7 +501,7 @@ export function ActivityView({
 
                                 <div className="min-w-0 flex-1 space-y-2">
                                   <div className="flex flex-wrap items-center gap-2 text-[12px]">
-                                    <span className="font-semibold text-[#1A1D1F]">
+                                    <span className="font-semibold text-[#111111]">
                                       {comment.author}
                                     </span>
                                     {comment.handle && (
@@ -514,12 +510,12 @@ export function ActivityView({
                                     <span className="text-[#9A9FA5]">· {comment.timestamp}</span>
                                   </div>
 
-                                  <p className="text-[13.5px] leading-relaxed text-[#1A1D1F]">
+                                  <p className="text-[13.5px] leading-relaxed text-[#111111]">
                                     {comment.text}
                                   </p>
 
                                   {comment.replied && comment.replyText ? (
-                                    <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/60 px-3.5 py-2.5 text-[12.5px] text-[#1A1D1F] flex items-start gap-2.5">
+                                    <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/60 px-3.5 py-2.5 text-[12.5px] text-[#111111] flex items-start gap-2.5">
                                       <img
                                         src={MATT_AVATAR}
                                         alt="Matt Villegas"
@@ -551,13 +547,13 @@ export function ActivityView({
                                           }))
                                         }
                                         placeholder={`Reply to ${comment.author}...`}
-                                        className="flex-1 rounded-full border border-[#EFEFEF] bg-[#F6F6F6] px-4 py-2 text-[13px] text-[#1A1D1F] placeholder:text-[#9A9FA5] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none transition-colors"
+                                        className="flex-1 rounded-full border border-[#EFEFEF] bg-[#F6F6F6] px-4 py-2 text-[13px] text-[#111111] placeholder:text-[#9A9FA5] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none transition-colors"
                                       />
                                       <div className="flex items-center gap-2 shrink-0">
                                         <button
                                           type="button"
                                           onClick={() => handleDraftReply(post, comment)}
-                                          className="rounded-full border border-[#EFEFEF] bg-white px-3.5 py-2 text-[12.5px] font-medium text-[#1A1D1F] hover:bg-[#F6F6F6] transition-colors"
+                                          className="rounded-full border border-[#EFEFEF] bg-white px-3.5 py-2 text-[12.5px] font-medium text-[#111111] hover:bg-[#F6F6F6] transition-colors"
                                         >
                                           Draft reply
                                         </button>

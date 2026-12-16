@@ -276,7 +276,7 @@ export function MessagesView({
             className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] transition-all ${
               selectedPlatform === 'all'
                 ? 'border-[#1A1D1F] bg-[#1A1D1F] text-white font-semibold shadow-sm'
-                : 'border-[#EFEFEF] bg-white text-[#1A1D1F] hover:bg-[#F6F6F6] font-medium shadow-[0_2px_8px_rgba(15,23,42,0.03)]'
+                : 'border-[#EFEFEF] bg-white text-[#111111] hover:bg-[#F6F6F6] font-medium shadow-[0_2px_8px_rgba(15,23,42,0.03)]'
             }`}
           >
             <Inbox className="h-4 w-4 shrink-0" />
@@ -306,7 +306,7 @@ export function MessagesView({
                 className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] transition-all ${
                   active
                     ? 'border-[#1A1D1F] bg-[#1A1D1F] text-white font-semibold shadow-sm'
-                    : 'border-[#EFEFEF] bg-white text-[#1A1D1F] hover:bg-[#F6F6F6] font-medium shadow-[0_2px_8px_rgba(15,23,42,0.03)]'
+                    : 'border-[#EFEFEF] bg-white text-[#111111] hover:bg-[#F6F6F6] font-medium shadow-[0_2px_8px_rgba(15,23,42,0.03)]'
                 }`}
               >
                 <PlatformIcon channel={platform} size={18} />
@@ -332,7 +332,7 @@ export function MessagesView({
             aria-label="Filter by job role"
             value={selectedJobFilter}
             onChange={(e) => handleSelectJob(e.target.value)}
-            className="appearance-none rounded-full border border-[#EFEFEF] bg-white shadow-[0_2px_8px_rgba(15,23,42,0.03)] pl-9 pr-9 py-2 text-[13px] font-medium text-[#1A1D1F] hover:border-[#D1D5DB] focus:border-[#1A1D1F]/30 focus:outline-none transition-colors cursor-pointer"
+            className="appearance-none rounded-full border border-[#EFEFEF] bg-white shadow-[0_2px_8px_rgba(15,23,42,0.03)] pl-9 pr-9 py-2 text-[13px] font-medium text-[#111111] hover:border-[#D1D5DB] focus:border-[#1A1D1F]/30 focus:outline-none transition-colors cursor-pointer"
           >
             {jobOptions.map((job) => (
               <option key={job.id} value={job.id}>
@@ -345,12 +345,12 @@ export function MessagesView({
       </div>
 
       {/* Bento 2-Column Workspace Card */}
-      <div className="bg-white border border-[#EFEFEF] rounded-[24px] shadow-[0_2px_12px_rgba(15,23,42,0.03)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:h-[700px]">
+      <div className="bg-white border border-[#EFEFEF] rounded-[24px] shadow-[0_2px_12px_rgba(15,23,42,0.03)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:h-[740px]">
         {/* Left (4 cols): Thread List with Photorealistic Portraits + Real App Icon Badges */}
         <aside className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#EFEFEF] flex flex-col min-h-0 max-h-[380px] lg:max-h-none lg:h-full bg-white overflow-hidden">
           {visibleThreads.length === 0 ? (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-              <p className="text-[14px] font-medium text-[#1A1D1F]">
+              <p className="text-[14px] font-medium text-[#111111]">
                 No conversations match these filters.
               </p>
               <button
@@ -377,10 +377,8 @@ export function MessagesView({
                     key={thread.id}
                     type="button"
                     onClick={() => onSelectThread(thread.id)}
-                    className={`w-full text-left px-3.5 py-3.5 rounded-[18px] transition-all focus:outline-none ${
-                      isActive
-                        ? 'bg-[#F6F6F6] shadow-[inset_0_0_0_1px_#EAEAEA]'
-                        : 'bg-white hover:bg-[#FAFAFA]'
+                    className={`w-full text-left px-3.5 py-3.5 rounded-[18px] transition-colors focus:outline-none ${
+                      isActive ? 'bg-[#F6F6F6]' : 'bg-white hover:bg-[#FAFAFA]'
                     }`}
                   >
                     <div className="flex items-start gap-3">
@@ -390,14 +388,18 @@ export function MessagesView({
                           <img
                             src={avatarSrc}
                             alt={thread.candidateName}
-                            className="h-11 w-11 rounded-full object-cover ring-2 ring-white shadow-sm"
+                            className="h-11 w-11 rounded-full object-cover object-top ring-2 ring-white shadow-sm"
                           />
                         ) : (
-                          <div className="h-11 w-11 rounded-full bg-[#F6F6F6] ring-2 ring-white shadow-sm flex items-center justify-center text-[12.5px] font-semibold text-[#1A1D1F]">
+                          <div className="h-11 w-11 rounded-full bg-[#F6F6F6] ring-2 ring-white shadow-sm flex items-center justify-center text-[12.5px] font-semibold text-[#111111]">
                             {getNameInitials(thread.candidateName)}
                           </div>
                         )}
-                        <span className="absolute -bottom-0.5 -right-0.5 rounded-[6px] ring-2 ring-white bg-white flex items-center justify-center shadow-sm">
+                        <span
+                          className={`absolute -bottom-0.5 -right-0.5 ring-2 ring-white bg-white flex items-center justify-center shadow-[0_2px_6px_rgba(15,23,42,0.14)] ${
+                            platform === 'Reddit' ? 'rounded-full' : 'rounded-[5px]'
+                          }`}
+                        >
                           <PlatformIcon channel={platform} size={17} />
                         </span>
                       </div>
@@ -408,8 +410,8 @@ export function MessagesView({
                             <span
                               className={`text-[14px] truncate ${
                                 isUnread
-                                  ? 'font-semibold text-[#1A1D1F]'
-                                  : 'font-medium text-[#1A1D1F]'
+                                  ? 'font-semibold text-[#111111]'
+                                  : 'font-medium text-[#111111]'
                               }`}
                             >
                               {thread.candidateName}
@@ -427,7 +429,11 @@ export function MessagesView({
                         </div>
 
                         <div className="mt-1 flex items-center gap-1.5 min-w-0">
-                          <span className="inline-flex items-center rounded-full bg-white border border-[#EFEFEF] px-2 py-0.5 text-[11px] font-medium text-[#6F767E] shrink-0">
+                          <span
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium text-[#6F767E] shrink-0 ${
+                              isActive ? 'bg-white' : 'bg-[#F6F6F6]'
+                            }`}
+                          >
                             {roleTag}
                           </span>
                           <span className="text-[11.5px] text-[#9A9FA5] truncate">
@@ -436,8 +442,8 @@ export function MessagesView({
                         </div>
 
                         <p
-                          className={`mt-1.5 text-[12.5px] truncate ${
-                            isUnread ? 'text-[#1A1D1F] font-medium' : 'text-[#6F767E]'
+                          className={`mt-1.5 text-[12.5px] leading-snug line-clamp-1 ${
+                            isUnread ? 'text-[#111111] font-medium' : 'text-[#6F767E]'
                           }`}
                         >
                           {thread.lastMessagePreview}
@@ -451,8 +457,8 @@ export function MessagesView({
           )}
         </aside>
 
-        {/* Right (8 cols): Clean Conversation Workspace (strict flex-col, zero overlap) */}
-        <section className="lg:col-span-8 flex flex-col min-h-0 h-[640px] lg:h-full bg-white overflow-hidden">
+        {/* Right (8 cols): Clean Conversation Workspace (strict flex-col, generous space) */}
+        <section className="lg:col-span-8 flex flex-col min-h-0 h-[680px] lg:h-full bg-white overflow-hidden">
           {activeThread ? (
             <>
               {/* Clean Top Header */}
@@ -463,21 +469,25 @@ export function MessagesView({
                       <img
                         src={activeAvatar}
                         alt={activeThread.candidateName}
-                        className="h-11 w-11 rounded-full object-cover ring-2 ring-white shadow-sm"
+                        className="h-11 w-11 rounded-full object-cover object-top ring-2 ring-white shadow-sm"
                       />
                     ) : (
-                      <div className="h-11 w-11 rounded-full bg-[#F6F6F6] ring-2 ring-white shadow-sm flex items-center justify-center text-[13px] font-semibold text-[#1A1D1F]">
+                      <div className="h-11 w-11 rounded-full bg-[#F6F6F6] ring-2 ring-white shadow-sm flex items-center justify-center text-[13px] font-semibold text-[#111111]">
                         {getNameInitials(activeThread.candidateName)}
                       </div>
                     )}
-                    <span className="absolute -bottom-0.5 -right-0.5 rounded-[6px] ring-2 ring-white bg-white flex items-center justify-center shadow-sm">
+                    <span
+                      className={`absolute -bottom-0.5 -right-0.5 ring-2 ring-white bg-white flex items-center justify-center shadow-[0_2px_6px_rgba(15,23,42,0.14)] ${
+                        activePlatform === 'Reddit' ? 'rounded-full' : 'rounded-[5px]'
+                      }`}
+                    >
                       <PlatformIcon channel={activePlatform} size={17} />
                     </span>
                   </div>
 
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 min-w-0">
-                      <h2 className="text-[16px] font-semibold text-[#1A1D1F] truncate">
+                      <h2 className="text-[16px] font-semibold tracking-tight text-[#111111] truncate">
                         {activeThread.candidateName}
                       </h2>
                       <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200/70 px-2.5 py-0.5 text-[11.5px] font-semibold text-emerald-700 tabular-nums shrink-0">
@@ -493,7 +503,7 @@ export function MessagesView({
                 <button
                   type="button"
                   onClick={() => handleAddTask(activeThread)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#EFEFEF] bg-[#F6F6F6] px-4 py-2 text-[12.5px] font-medium text-[#1A1D1F] hover:bg-[#ECEEEF] transition-colors shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#F6F6F6] px-4 py-2 text-[12.5px] font-medium text-[#111111] hover:bg-[#ECEEEF] transition-colors shrink-0"
                 >
                   {taskAdded ? (
                     <>
@@ -509,21 +519,21 @@ export function MessagesView({
                 </button>
               </header>
 
-              {/* Collapsible Screening Q&A inside Soft #F6F6F6 Rounded-2xl Container (strict shrink-0) */}
-              <div className="shrink-0 px-6 pt-3.5 pb-1 bg-white">
-                <div className="rounded-2xl bg-[#F6F6F6] border border-[#EFEFEF] overflow-hidden">
+              {/* Compact Collapsible Screening Q&A inside Soft #F6F6F6 Container (strict shrink-0) */}
+              <div className="shrink-0 px-6 pt-3 pb-1 bg-white">
+                <div className="rounded-2xl bg-[#F6F6F6] overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setScreeningOpen((prev) => !prev)}
-                    className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#EFEFEF]/60 transition-colors"
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#EFEFEF]/60 transition-colors"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                      <span className="text-[12.5px] font-semibold text-[#1A1D1F] truncate">
+                      <span className="text-[12.5px] font-semibold text-[#111111] truncate">
                         Screening Answers for{' '}
                         {getScreeningRoleLabel(activeThread.jobId, activeThread.jobTitle)}
                       </span>
-                      <span className="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-[11.5px] font-semibold text-emerald-700 tabular-nums shrink-0">
+                      <span className="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-emerald-700 tabular-nums shrink-0">
                         {verifiedCount}/{screeningItems.length} passed
                       </span>
                     </div>
@@ -538,16 +548,16 @@ export function MessagesView({
                   </button>
 
                   {screeningOpen && (
-                    <div className="px-3.5 pb-3.5 pt-1 grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <div className="px-3 pb-3 pt-0.5 grid grid-cols-1 md:grid-cols-2 gap-1.5">
                       {screeningItems.map((item) => (
                         <div
                           key={item.id}
-                          className="min-w-0 rounded-xl border border-[#EFEFEF] bg-white px-3.5 py-2.5"
+                          className="min-w-0 rounded-xl bg-white px-3.5 py-2.5"
                         >
-                          <p className="text-[11px] text-[#6F767E] truncate">
+                          <p className="text-[11px] leading-tight text-[#6F767E] truncate">
                             {item.question}
                           </p>
-                          <p className="mt-0.5 text-[12.5px] font-semibold text-[#1A1D1F] truncate">
+                          <p className="mt-0.5 text-[12.5px] leading-snug font-semibold text-[#111111] truncate">
                             {item.answer}
                           </p>
                         </div>
@@ -557,10 +567,10 @@ export function MessagesView({
                 </div>
               </div>
 
-              {/* Clean Scrollable Airy Chat Stream */}
+              {/* Generous Scrollable Airy Chat Stream */}
               <div
                 ref={chatScrollRef}
-                className="flex-1 overflow-y-auto min-h-[240px] px-6 py-5 space-y-4 bg-white"
+                className="flex-1 overflow-y-auto min-h-[280px] px-6 py-5 space-y-5 bg-white"
               >
                 {activeThread.messages.map((msg) => {
                   const isMatt = msg.sender === 'matt';
@@ -575,7 +585,7 @@ export function MessagesView({
                           <img
                             src={MATT_AVATAR}
                             alt="Matt Villegas"
-                            className="h-4 w-4 rounded-full object-cover"
+                            className="h-4 w-4 rounded-full object-cover object-top"
                           />
                         </span>
                         <div className="max-w-[78%] rounded-[20px] rounded-tr-md bg-[#1A1D1F] px-4 py-3 text-[13.5px] leading-relaxed text-white shadow-sm">
@@ -592,7 +602,7 @@ export function MessagesView({
                           <Sparkles className="h-3 w-3 text-[#0E6BB5]" />
                           <span>Auto-Qualifier · {msg.timestamp}</span>
                         </span>
-                        <div className="max-w-[78%] rounded-[20px] rounded-tr-md bg-[#F6F6F6] border border-[#EFEFEF] px-4 py-3 text-[13px] leading-relaxed text-[#6F767E]">
+                        <div className="max-w-[78%] rounded-[20px] rounded-tr-md bg-[#F6F6F6] px-4 py-3 text-[13px] leading-relaxed text-[#6F767E]">
                           {msg.text}
                         </div>
                       </div>
@@ -603,12 +613,12 @@ export function MessagesView({
                     <div key={msg.id} className="flex flex-col items-start">
                       <span className="mb-1.5 inline-flex items-center gap-1.5 text-[11px] text-[#6F767E] tabular-nums">
                         <PlatformIcon channel={msgPlatform} size={14} />
-                        <span className="font-medium text-[#1A1D1F]">
+                        <span className="font-medium text-[#111111]">
                           {activeThread.candidateName}
                         </span>
                         <span className="text-[#9A9FA5]">· {msg.timestamp}</span>
                       </span>
-                      <div className="max-w-[78%] rounded-[20px] rounded-tl-md bg-[#F6F6F6] px-4 py-3 text-[13.5px] leading-relaxed text-[#1A1D1F]">
+                      <div className="max-w-[78%] rounded-[20px] rounded-tl-md bg-[#F6F6F6] px-4 py-3 text-[13.5px] leading-relaxed text-[#111111]">
                         {msg.text}
                       </div>
                     </div>
@@ -622,7 +632,7 @@ export function MessagesView({
                   <button
                     type="button"
                     onClick={handleUseSuggestedReply}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#EFEFEF] bg-[#F6F6F6] hover:bg-[#ECEEEF] px-3.5 py-1.5 text-[12px] font-medium text-[#1A1D1F] transition-colors max-w-full"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#F6F6F6] hover:bg-[#ECEEEF] px-3.5 py-1.5 text-[12px] font-medium text-[#111111] transition-colors max-w-full"
                   >
                     <Sparkles className="h-3.5 w-3.5 text-[#0E6BB5] shrink-0" />
                     <span className="text-[#0E6BB5] font-semibold shrink-0">
@@ -651,7 +661,7 @@ export function MessagesView({
                       value={draftText}
                       onChange={(e) => setDraftText(e.target.value)}
                       placeholder={`Reply on ${activePlatform}...`}
-                      className="w-full rounded-full border border-[#EFEFEF] bg-[#F6F6F6] pl-11 pr-4 py-2.5 text-[13.5px] text-[#1A1D1F] placeholder:text-[#9A9FA5] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none transition-colors"
+                      className="w-full rounded-full border border-[#EFEFEF] bg-[#F6F6F6] pl-11 pr-4 py-2.5 text-[13.5px] text-[#111111] placeholder:text-[#9A9FA5] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none transition-colors"
                     />
                   </div>
                   <button

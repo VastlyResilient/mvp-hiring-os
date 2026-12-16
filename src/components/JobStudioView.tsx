@@ -17,7 +17,6 @@ import {
   Pencil,
   Play,
   Send,
-  Sparkles,
   Users,
   X,
 } from 'lucide-react';
@@ -30,6 +29,7 @@ import {
 } from '../types';
 import { JOB_PRESETS } from '../data/mvpData';
 import { generatePlatformDrafts, parseLinkedInPost } from '../utils/copyGenerator';
+import { MessagePlatform, PlatformIcon } from './PlatformIcon';
 import { LiveAgentState, PlatformPostMockup } from './PlatformPostMockup';
 
 export interface JobStudioViewProps {
@@ -71,6 +71,28 @@ const PLATFORM_TABS: { id: PlatformKey; label: string }[] = [
   { id: 'linkedin', label: 'LinkedIn' },
   { id: 'local', label: 'Local CT' },
 ];
+
+const PLATFORM_TO_ICON_KEY: Partial<Record<PlatformKey, MessagePlatform>> = {
+  reddit: 'Reddit',
+  facebook: 'Facebook',
+  indeed: 'Indeed',
+  linkedin: 'LinkedIn',
+};
+
+function renderPlatformTabIcon(platform: PlatformKey) {
+  const metaKey = PLATFORM_TO_ICON_KEY[platform];
+  if (metaKey) {
+    return <PlatformIcon channel={metaKey} size={16} />;
+  }
+  return (
+    <span
+      className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] bg-[#0E6BB5] text-white"
+      aria-label="Local CT"
+    >
+      <MapPin className="h-2.5 w-2.5" />
+    </span>
+  );
+}
 
 const SAMPLE_LABELS: Record<string, string> = {
   'job-hvac-s2': 'HVAC Tech',
@@ -1188,31 +1210,6 @@ export function JobStudioView({
 
   return (
     <div className="space-y-5">
-      {/* Compact Notion Editorial Header Strip */}
-      <section className="overflow-hidden rounded-[24px] border border-[#EFEFEF] bg-white px-6 py-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
-        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="min-w-0 space-y-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F6F6F6] px-3 py-1 text-[11.5px] font-medium text-[#6F767E]">
-              <Sparkles className="h-3 w-3 text-[#111111]" />
-              <span>One Paste · Five CT Trade Channels</span>
-            </span>
-            <h2 className="text-[20px] font-bold tracking-tight text-[#111111]">
-              Turn one LinkedIn job ad into native local CT posts
-            </h2>
-            <p className="max-w-[580px] text-[13px] leading-relaxed text-[#6F767E]">
-              Paste your job post once—we find local Trumbull &amp; Shelton
-              groups, rewrite each post to fit the site, and gather every reply
-              so you decide who to interview.
-            </p>
-          </div>
-          <img
-            src="./assets/notion-hiring-crew.jpg"
-            alt="MVP local trade hiring studio illustration"
-            className="hidden h-24 w-36 shrink-0 object-contain mix-blend-multiply md:block"
-          />
-        </div>
-      </section>
-
       {/* STEP 1 ANCHOR: Coachmark Step 1 + Paste LinkedIn Job Post */}
       <div ref={step1AnchorRef} className="scroll-mt-20">
         {tourStep === 1 && (
@@ -1242,54 +1239,66 @@ export function JobStudioView({
               : 'border-[#EFEFEF] shadow-[0_2px_12px_rgba(15,23,42,0.03)]'
           }`}
         >
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <h2 className="text-[16px] font-semibold tracking-tight text-[#111111]">
-                1. Paste a LinkedIn job post
-              </h2>
-              {tourStep === 1 && (
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${
-                    stepAnimDone
-                      ? 'bg-[#ECFDF3] text-[#15803D]'
-                      : 'bg-[#EFF6FF] text-[#0E6BB5]'
-                  }`}
-                >
-                  {stepAnimDone ? (
-                    <>
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>Pasted once</span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="h-2 w-2 animate-pulse rounded-full bg-[#0E6BB5]" />
-                      <span>Filling in your post...</span>
-                    </>
-                  )}
-                </span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5 text-[12.5px]">
-              <span className="mr-1 text-[#6F767E]">Try sample:</span>
-              {JOB_PRESETS.map((preset) => {
-                const isSelected = activePresetId === preset.id;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => onSelectPreset(preset.id)}
-                    className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-all ${
-                      isSelected
-                        ? 'bg-[#1A1D1F] text-white shadow-sm'
-                        : 'border border-[#E5E7EB] bg-white text-[#6F767E] hover:border-[#D0D4D9] hover:text-[#111111]'
+          {/* Folded Step 1 Header with Compact Notion Crew Art & 1-Line Friendly Subtitle */}
+          <div className="mb-4 flex items-start justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="text-[17px] font-semibold tracking-tight text-[#111111]">
+                  1. Paste a LinkedIn job post
+                </h2>
+                {tourStep === 1 && (
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${
+                      stepAnimDone
+                        ? 'bg-[#ECFDF3] text-[#15803D]'
+                        : 'bg-[#EFF6FF] text-[#0E6BB5]'
                     }`}
                   >
-                    {SAMPLE_LABELS[preset.id] || preset.title}
-                  </button>
-                );
-              })}
+                    {stepAnimDone ? (
+                      <>
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>Pasted once</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="h-2 w-2 animate-pulse rounded-full bg-[#0E6BB5]" />
+                        <span>Filling in your post...</span>
+                      </>
+                    )}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-[13px] text-[#6F767E]">
+                Paste once — tailored for Reddit, Facebook, Indeed, LinkedIn &amp; local CT boards.
+              </p>
+
+              <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12.5px]">
+                <span className="mr-1 text-[#6F767E]">Try sample:</span>
+                {JOB_PRESETS.map((preset) => {
+                  const isSelected = activePresetId === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => onSelectPreset(preset.id)}
+                      className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-all ${
+                        isSelected
+                          ? 'bg-[#1A1D1F] text-white shadow-sm'
+                          : 'border border-[#E5E7EB] bg-white text-[#6F767E] hover:border-[#D0D4D9] hover:text-[#111111]'
+                      }`}
+                    >
+                      {SAMPLE_LABELS[preset.id] || preset.title}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+
+            <img
+              src="./assets/notion-hiring-crew.jpg"
+              alt="MVP local trade hiring studio illustration"
+              className="hidden h-14 w-auto shrink-0 object-contain mix-blend-multiply sm:block"
+            />
           </div>
 
           <textarea
@@ -1639,12 +1648,14 @@ export function JobStudioView({
                     key={tab.id}
                     type="button"
                     onClick={() => handleManualPlatformSelect(tab.id)}
-                    className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium transition-all ${
+                    className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-medium transition-all ${
                       isSelected
                         ? 'bg-[#1A1D1F] text-white shadow-sm'
                         : 'bg-[#F6F6F6] text-[#6F767E] hover:bg-[#ECECEC] hover:text-[#111111]'
                     }`}
                   >
+                    {renderPlatformTabIcon(tab.id)}
+                    <span>{tab.label}</span>
                     {isTypingNow && (
                       <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
                     )}
@@ -1655,7 +1666,6 @@ export function JobStudioView({
                         }`}
                       />
                     )}
-                    <span>{tab.label}</span>
                     <span
                       className={`inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
                         isSelected

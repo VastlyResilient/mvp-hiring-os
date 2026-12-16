@@ -219,7 +219,7 @@ interface ActiveJobCardItem {
   id: string;
   title: string;
   subtitle: string;
-  metric: string;
+  metric?: string;
   badgeLabel: 'Active' | 'Live';
   thumb: string;
   isLogo?: boolean;
@@ -230,8 +230,8 @@ interface ActiveJobCardItem {
 const ACTIVE_JOB_POSTS: ActiveJobCardItem[] = [
   {
     id: 'job-card-1',
-    title: 'HVAC Service Tech (S-2/D-2)',
-    subtitle: 'Trumbull · 4th-Gen Shop',
+    title: 'HVAC Service Tech',
+    subtitle: 'S-2 / D-2 · Trumbull',
     metric: '$42–$54/hr',
     badgeLabel: 'Active',
     thumb: './assets/thumb-hvac-van.jpg',
@@ -240,8 +240,8 @@ const ACTIVE_JOB_POSTS: ActiveJobCardItem[] = [
   },
   {
     id: 'job-card-2',
-    title: 'Journeyman Plumber (P-2)',
-    subtitle: 'Fairfield & Westport',
+    title: 'Journeyman Plumber',
+    subtitle: 'P-2 · Fairfield County',
     metric: '$40–$50/hr',
     badgeLabel: 'Active',
     thumb: './assets/thumb-boiler.jpg',
@@ -250,8 +250,8 @@ const ACTIVE_JOB_POSTS: ActiveJobCardItem[] = [
   },
   {
     id: 'job-card-3',
-    title: 'HVAC & Hydronics Apprentice',
-    subtitle: 'CTDOL Sponsored Hours',
+    title: 'HVAC Apprentice',
+    subtitle: 'CTDOL Hours · Trumbull',
     metric: '$23–$29/hr',
     badgeLabel: 'Active',
     thumb: './assets/thumb-apprentice.jpg',
@@ -260,9 +260,8 @@ const ACTIVE_JOB_POSTS: ActiveJobCardItem[] = [
   },
   {
     id: 'job-card-4',
-    title: 'Trumbull CT Group Network',
-    subtitle: 'Reddit · Facebook · Local',
-    metric: '17 groups',
+    title: 'CT Group Network',
+    subtitle: '17 local CT groups',
     badgeLabel: 'Live',
     thumb: './mvp-logo.png',
     isLogo: true,
@@ -368,9 +367,9 @@ export function DashboardHomeView({
   );
 
   return (
-    <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-      {/* LEFT COLUMN (8 cols) */}
-      <div className="space-y-5 xl:col-span-8">
+    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_368px] 2xl:grid-cols-[minmax(0,1fr)_396px]">
+      {/* LEFT COLUMN */}
+      <div className="min-w-0 space-y-5">
         {/* CARD 1: OVERVIEW (Signature Bento Pro Nested Metric Inset + Photorealistic Tech Row) */}
         <section className="rounded-[24px] border border-[#EFEFEF] bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
           <div className="flex items-center justify-between gap-3">
@@ -747,10 +746,10 @@ export function DashboardHomeView({
         </section>
       </div>
 
-      {/* RIGHT COLUMN (4 cols) */}
-      <div className="space-y-5 xl:col-span-4">
+      {/* RIGHT COLUMN */}
+      <div className="min-w-0 space-y-5">
         {/* CARD 1: ACTIVE JOB POSTS (Mirror of Reference 1's "Popular products" with 3D Thumbnails) */}
-        <section className="rounded-[24px] border border-[#EFEFEF] bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
+        <section className="rounded-[24px] border border-[#EFEFEF] bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)] sm:p-6">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[18px] font-semibold tracking-tight text-[#111111]">
               Active job posts
@@ -760,7 +759,7 @@ export function DashboardHomeView({
             </span>
           </div>
 
-          <div className="mt-5 space-y-2.5">
+          <div className="mt-4 space-y-1.5">
             {ACTIVE_JOB_POSTS.map((job) => (
               <button
                 key={job.id}
@@ -772,10 +771,10 @@ export function DashboardHomeView({
                     onNavigateTab('activity');
                   }
                 }}
-                className="group flex w-full items-center gap-3.5 rounded-2xl p-2 text-left transition-colors hover:bg-[#F7F7F7]"
+                className="group -mx-2 flex w-[calc(100%+16px)] items-center gap-3 rounded-2xl px-2 py-2 text-left transition-colors hover:bg-[#F7F7F7]"
               >
                 {job.isLogo ? (
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#EFEFEF] bg-white p-1.5 shadow-sm transition-transform duration-200 group-hover:scale-[1.03]">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#EFEFEF] bg-white p-1.5 shadow-sm transition-transform duration-200 group-hover:scale-[1.03]">
                     <img
                       src={job.thumb}
                       alt={job.title}
@@ -786,23 +785,25 @@ export function DashboardHomeView({
                   <img
                     src={job.thumb}
                     alt={job.title}
-                    className="h-14 w-14 shrink-0 rounded-2xl object-cover shadow-sm transition-transform duration-200 group-hover:scale-[1.03]"
+                    className="h-12 w-12 shrink-0 rounded-2xl object-cover shadow-sm transition-transform duration-200 group-hover:scale-[1.03]"
                   />
                 )}
 
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13.5px] font-semibold leading-snug text-[#111111]">
+                  <p className="text-[13.5px] font-semibold leading-snug text-[#111111]">
                     {job.title}
                   </p>
-                  <p className="mt-0.5 truncate text-[12px] text-[#6F767E]">
+                  <p className="mt-0.5 text-[12px] leading-snug text-[#6F767E]">
                     {job.subtitle}
                   </p>
                 </div>
 
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="text-[13px] font-semibold text-[#111111] tabular-nums">
-                    {job.metric}
-                  </span>
+                <div className="flex shrink-0 flex-col items-end justify-center gap-1">
+                  {job.metric && (
+                    <span className="whitespace-nowrap text-[12.5px] font-semibold text-[#111111] tabular-nums">
+                      {job.metric}
+                    </span>
+                  )}
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                       job.badgeLabel === 'Active'

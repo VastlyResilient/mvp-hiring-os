@@ -1,7 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Check, ChevronDown, Plus, X } from 'lucide-react';
 import { TaskCategory, TodoTask } from '../types';
-import { getCandidateAvatar, getNameInitials } from '../utils/avatars';
+import {
+  getCandidateAvatar,
+  getCommenterAvatar,
+  getNameInitials,
+} from '../utils/avatars';
+import { MessagePlatform, PlatformIcon } from './PlatformIcon';
 
 export interface TasksViewProps {
   tasks: TodoTask[];
@@ -10,13 +15,7 @@ export interface TasksViewProps {
   onAssignTask: (taskId: string, assignee: TodoTask['assignee']) => void;
 }
 
-type TaskFilterTab =
-  | 'all-open'
-  | 'sms-inbound'
-  | 'message-inbound'
-  | 'call'
-  | 'email'
-  | 'completed';
+type TaskFilterTab = 'all-open' | 'replied' | 'call' | 'email' | 'completed';
 
 const PRIORITY_ORDER: Record<TodoTask['priority'], number> = {
   Urgent: 0,
@@ -28,18 +27,47 @@ function shortTownName(town: string): string {
   return town.split(',')[0].trim();
 }
 
-function actionPrefix(task: TodoTask): string {
+function resolveTaskPlatform(task: TodoTask): MessagePlatform {
+  const combined =
+    `${task.channelLabel} ${task.title} ${task.contextNote} ${task.contactInfo}`.toLowerCase();
+
+  if (combined.includes('facebook') || combined.includes('fb')) return 'Facebook';
+  if (combined.includes('reddit') || combined.includes('r/')) return 'Reddit';
+  if (combined.includes('indeed')) return 'Indeed';
+  if (combined.includes('linkedin')) return 'LinkedIn';
+  if (task.category === 'email' || combined.includes('email') || combined.includes('@')) {
+    return 'Email';
+  }
+
+  const nameLower = task.candidateName.toLowerCase();
+  if (nameLower.includes('mike russo')) return 'Facebook';
+  if (nameLower.includes('carlos mendoza')) return 'Indeed';
+  if (nameLower.includes('devon kowalski') || nameLower.includes('tyler brennan')) {
+    return 'Reddit';
+  }
+  if (nameLower.includes('anthony deluca')) return 'LinkedIn';
+
+  return 'Facebook';
+}
+
+function formatTaskTitle(title: string): string {
+  return title
+    .replace(/['’]s\s+SMS\b/gi, '’s message')
+    .replace(/\bSMS\b/g, 'message')
+    .replace(/^Text\s+/i, 'Message ');
+}
+
+function actionPrefix(task: TodoTask, platform: MessagePlatform): string {
   switch (task.category) {
     case 'sms-inbound':
-      return `Texted ${task.receivedAgo}`;
     case 'message-inbound':
-      return `Messaged ${task.receivedAgo}`;
+      return `Replied on ${platform} · ${task.receivedAgo}`;
     case 'call':
       return `Call · ${task.dueLabel}`;
     case 'email':
       return `Email · ${task.receivedAgo}`;
     default:
-      return task.receivedAgo;
+      return `${platform} · ${task.receivedAgo}`;
   }
 }
 
@@ -72,8 +100,9 @@ export function TasksView({
     const open = tasks.filter((t) => !t.completed);
     return {
       allOpen: open.length,
-      sms: open.filter((t) => t.category === 'sms-inbound').length,
-      message: open.filter((t) => t.category === 'message-inbound').length,
+      replied: open.filter(
+        (t) => t.category === 'sms-inbound' || t.category === 'message-inbound'
+      ).length,
       call: open.filter((t) => t.category === 'call').length,
       email: open.filter((t) => t.category === 'email').length,
       completed: tasks.filter((t) => t.completed).length,
@@ -86,6 +115,11 @@ export function TasksView({
         if (activeFilter === 'completed') return task.completed;
         if (task.completed) return false;
         if (activeFilter === 'all-open') return true;
+        if (activeFilter === 'replied') {
+          return (
+            task.category === 'sms-inbound' || task.category === 'message-inbound'
+          );
+        }
         return task.category === activeFilter;
       })
       .sort((a, b) => {
@@ -104,11 +138,9 @@ export function TasksView({
       `${
         newCategory === 'call'
           ? 'Call'
-          : newCategory === 'sms-inbound'
-            ? 'Text'
-            : newCategory === 'email'
-              ? 'Email'
-              : 'Message'
+          : newCategory === 'email'
+            ? 'Email'
+            : 'Reply to'
       } ${candidate}`;
 
     onAddTask({
@@ -117,11 +149,9 @@ export function TasksView({
       channelLabel:
         newCategory === 'call'
           ? 'Outbound Call'
-          : newCategory === 'sms-inbound'
-            ? 'Texted Matt (SMS)'
-            : newCategory === 'email'
-              ? 'Email Follow-Up'
-              : 'Messaged Matt',
+          : newCategory === 'email'
+            ? 'Email Follow-Up'
+            : 'Facebook Reply',
       candidateName: candidate,
       candidateTown: newCandidateTown.trim() || 'Trumbull, CT',
       matchScore: 92,
@@ -147,8 +177,7 @@ export function TasksView({
 
   const filterTabs: { id: TaskFilterTab; label: string; count?: number }[] = [
     { id: 'all-open', label: 'All Open', count: counts.allOpen },
-    { id: 'sms-inbound', label: 'Texted Me', count: counts.sms },
-    { id: 'message-inbound', label: 'Messaged Me', count: counts.message },
+    { id: 'replied', label: 'Replied', count: counts.replied },
     { id: 'call', label: 'Calls', count: counts.call },
     { id: 'email', label: 'Emails', count: counts.email },
     {
@@ -160,20 +189,26 @@ export function TasksView({
 
   return (
     <div className="space-y-5">
-      {/* Clean Pill Filter Bar + Charcoal #1A1D1F Pill + Add Task Button */}
+      {/* Clean 1-Line Pill Filter Bar + Charcoal Add Task Button */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          role="tablist"
+          aria-label="Filter follow-up tasks"
+          className="flex flex-wrap items-center gap-2"
+        >
           {filterTabs.map((tab) => {
             const active = activeFilter === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setActiveFilter(tab.id)}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-[13px] whitespace-nowrap transition-all ${
                   active
                     ? 'border-[#1A1D1F] bg-[#1A1D1F] text-white font-semibold shadow-sm'
-                    : 'border-[#EFEFEF] bg-white text-[#1A1D1F] hover:bg-[#F6F6F6] font-medium shadow-[0_2px_8px_rgba(15,23,42,0.03)]'
+                    : 'border-[#EFEFEF] bg-white text-[#111111] hover:bg-[#F6F6F6] font-medium shadow-[0_2px_8px_rgba(15,23,42,0.03)]'
                 }`}
               >
                 <span>{tab.label}</span>
@@ -223,7 +258,7 @@ export function TasksView({
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="Task description (e.g. Call Mike about 7:30 AM coffee)"
-              className="sm:col-span-2 rounded-full border border-[#EFEFEF] bg-[#F6F6F6] px-4 py-2.5 text-[13px] text-[#1A1D1F] placeholder:text-[#9A9FA5] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none transition-colors"
+              className="sm:col-span-2 rounded-full border border-[#EFEFEF] bg-[#F6F6F6] px-4 py-2.5 text-[13px] text-[#111111] placeholder:text-[#9A9FA5] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none transition-colors"
             />
             <input
               type="text"
@@ -231,14 +266,14 @@ export function TasksView({
               value={newCandidateName}
               onChange={(e) => setNewCandidateName(e.target.value)}
               placeholder="Candidate name *"
-              className="rounded-full border border-[#EFEFEF] bg-[#F6F6F6] px-4 py-2.5 text-[13px] text-[#1A1D1F] placeholder:text-[#9A9FA5] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none transition-colors"
+              className="rounded-full border border-[#EFEFEF] bg-[#F6F6F6] px-4 py-2.5 text-[13px] text-[#111111] placeholder:text-[#9A9FA5] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none transition-colors"
             />
             <input
               type="text"
               value={newContactInfo}
               onChange={(e) => setNewContactInfo(e.target.value)}
               placeholder="Phone or email"
-              className="rounded-full border border-[#EFEFEF] bg-[#F6F6F6] px-4 py-2.5 text-[13px] text-[#1A1D1F] placeholder:text-[#9A9FA5] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none transition-colors"
+              className="rounded-full border border-[#EFEFEF] bg-[#F6F6F6] px-4 py-2.5 text-[13px] text-[#111111] placeholder:text-[#9A9FA5] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none transition-colors"
             />
           </div>
 
@@ -249,11 +284,10 @@ export function TasksView({
                   aria-label="Channel"
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value as TaskCategory)}
-                  className="appearance-none rounded-full border border-[#EFEFEF] bg-[#F6F6F6] pl-4 pr-8 py-2 text-[12.5px] font-medium text-[#1A1D1F] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none cursor-pointer"
+                  className="appearance-none rounded-full border border-[#EFEFEF] bg-[#F6F6F6] pl-4 pr-8 py-2 text-[12.5px] font-medium text-[#111111] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none cursor-pointer"
                 >
                   <option value="call">Call</option>
-                  <option value="sms-inbound">Text (SMS)</option>
-                  <option value="message-inbound">Message</option>
+                  <option value="message-inbound">Reply</option>
                   <option value="email">Email</option>
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#6F767E]" />
@@ -264,7 +298,7 @@ export function TasksView({
                 value={newCandidateTown}
                 onChange={(e) => setNewCandidateTown(e.target.value)}
                 placeholder="Town"
-                className="w-36 rounded-full border border-[#EFEFEF] bg-[#F6F6F6] px-4 py-2 text-[12.5px] text-[#1A1D1F] placeholder:text-[#9A9FA5] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none"
+                className="w-36 rounded-full border border-[#EFEFEF] bg-[#F6F6F6] px-4 py-2 text-[12.5px] text-[#111111] placeholder:text-[#9A9FA5] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none"
               />
 
               <div className="relative">
@@ -272,7 +306,7 @@ export function TasksView({
                   aria-label="Assignee"
                   value={newAssignee}
                   onChange={(e) => setNewAssignee(e.target.value as TodoTask['assignee'])}
-                  className="appearance-none rounded-full border border-[#EFEFEF] bg-[#F6F6F6] pl-4 pr-8 py-2 text-[12.5px] font-medium text-[#1A1D1F] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none cursor-pointer"
+                  className="appearance-none rounded-full border border-[#EFEFEF] bg-[#F6F6F6] pl-4 pr-8 py-2 text-[12.5px] font-medium text-[#111111] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none cursor-pointer"
                 >
                   <option value="Matt Villegas">Matt</option>
                   <option value="Sarah (Office)">Sarah</option>
@@ -285,7 +319,7 @@ export function TasksView({
               <button
                 type="button"
                 onClick={() => setShowAddForm(false)}
-                className="rounded-full px-4 py-2 text-[12.5px] font-medium text-[#6F767E] hover:text-[#1A1D1F] transition-colors"
+                className="rounded-full px-4 py-2 text-[12.5px] font-medium text-[#6F767E] hover:text-[#111111] transition-colors"
               >
                 Cancel
               </button>
@@ -300,11 +334,11 @@ export function TasksView({
         </form>
       )}
 
-      {/* Generous Pure-White Bento Checklist Card */}
+      {/* Calm Things 3 / Linear Pure-White Bento Checklist Card */}
       <div className="bg-white border border-[#EFEFEF] rounded-[24px] shadow-[0_2px_12px_rgba(15,23,42,0.03)] overflow-hidden divide-y divide-[#F3F4F6]">
         {filteredTasks.length === 0 ? (
           <div className="p-12 text-center">
-            <p className="text-[15px] font-semibold text-[#1A1D1F]">
+            <p className="text-[15px] font-semibold text-[#111111]">
               {activeFilter === 'completed' ? 'No completed tasks yet' : 'All caught up'}
             </p>
             <p className="mt-1 text-[13px] text-[#6F767E]">
@@ -316,14 +350,17 @@ export function TasksView({
         ) : (
           filteredTasks.map((task) => {
             const isUrgent = task.priority === 'Urgent' && !task.completed;
-            const avatarSrc = getCandidateAvatar(task.candidateName);
+            const platform = resolveTaskPlatform(task);
+            const avatarSrc =
+              getCandidateAvatar(task.candidateName) ||
+              getCommenterAvatar(task.candidateName);
 
             return (
               <div
                 key={task.id}
-                className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#FAFAFA] transition-colors"
+                className="py-4 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#FAFAFA] transition-colors"
               >
-                {/* Left: Checkbox + Candidate Portrait + Title & Metadata */}
+                {/* Left: Checkbox + Candidate Portrait with Platform Badge + Title & Metadata */}
                 <div className="flex items-center gap-3.5 min-w-0 flex-1">
                   <button
                     type="button"
@@ -338,22 +375,32 @@ export function TasksView({
                     <Check className="h-3 w-3 stroke-[2.5]" />
                   </button>
 
-                  {avatarSrc ? (
-                    <img
-                      src={avatarSrc}
-                      alt={task.candidateName}
-                      className={`h-9 w-9 rounded-full object-cover ring-2 ring-white shadow-sm shrink-0 ${
-                        task.completed ? 'opacity-50 grayscale' : ''
-                      }`}
-                    />
-                  ) : (
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F6F6F6] ring-2 ring-white shadow-sm text-[11.5px] font-semibold text-[#1A1D1F]">
-                      {getNameInitials(task.candidateName)}
-                    </div>
-                  )}
+                  {/* Circular Photorealistic Portrait + Crisp White-Ringed Platform Badge */}
+                  <div className="relative shrink-0">
+                    {avatarSrc ? (
+                      <img
+                        src={avatarSrc}
+                        alt={task.candidateName}
+                        className={`h-10 w-10 rounded-full object-cover object-top ring-2 ring-white shadow-sm ${
+                          task.completed ? 'opacity-50 grayscale' : ''
+                        }`}
+                      />
+                    ) : (
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F6F6F6] ring-2 ring-white shadow-sm text-[11.5px] font-semibold text-[#111111]">
+                        {getNameInitials(task.candidateName)}
+                      </div>
+                    )}
+                    <span
+                      className={`absolute -bottom-0.5 -right-0.5 flex items-center justify-center bg-white ring-2 ring-white shadow-[0_2px_6px_rgba(15,23,42,0.14)] ${
+                        platform === 'Reddit' ? 'rounded-full' : 'rounded-[5px]'
+                      } ${task.completed ? 'opacity-60' : ''}`}
+                    >
+                      <PlatformIcon channel={platform} size={16} />
+                    </span>
+                  </div>
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       {isUrgent && (
                         <span
                           title="Urgent"
@@ -364,15 +411,15 @@ export function TasksView({
                         className={`text-[14px] font-semibold leading-snug truncate ${
                           task.completed
                             ? 'text-[#9A9FA5] line-through'
-                            : 'text-[#1A1D1F]'
+                            : 'text-[#111111]'
                         }`}
                       >
-                        {task.title}
+                        {formatTaskTitle(task.title)}
                       </span>
                     </div>
 
                     <p className="mt-0.5 text-[12.5px] text-[#6F767E] truncate tabular-nums">
-                      {actionPrefix(task)} · {task.candidateName} ·{' '}
+                      {actionPrefix(task, platform)} · {task.candidateName} ·{' '}
                       {shortTownName(task.candidateTown)} · {task.contactInfo}
                     </p>
                   </div>
@@ -387,7 +434,7 @@ export function TasksView({
                       onChange={(e) =>
                         onAssignTask(task.id, e.target.value as TodoTask['assignee'])
                       }
-                      className="appearance-none rounded-full border border-transparent bg-[#F6F6F6] hover:bg-[#ECEEEF] pl-3 pr-7 py-1.5 text-[12px] font-medium text-[#6F767E] hover:text-[#1A1D1F] focus:border-[#1A1D1F]/20 focus:bg-white focus:outline-none cursor-pointer transition-colors"
+                      className="appearance-none rounded-full border border-transparent bg-[#F6F6F6] hover:bg-[#ECEEEF] pl-3 pr-7 py-1.5 text-[12px] font-medium text-[#6F767E] hover:text-[#111111] focus:border-[#1A1D1F]/20 focus:bg-white focus:outline-none cursor-pointer transition-colors"
                     >
                       <option value="Matt Villegas">Matt</option>
                       <option value="Sarah (Office)">Sarah</option>
@@ -401,14 +448,14 @@ export function TasksView({
                       onClick={() =>
                         showNotice(`Calling ${task.candidateName} (${task.contactInfo})`)
                       }
-                      className="rounded-full border border-[#EFEFEF] bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#1A1D1F] hover:bg-[#F6F6F6] transition-colors"
+                      className="rounded-full border border-[#EFEFEF] bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#111111] hover:bg-[#F6F6F6] transition-colors"
                     >
                       Call
                     </button>
                     <button
                       type="button"
                       onClick={() =>
-                        showNotice(`Reply ready for ${task.candidateName} (${task.contactInfo})`)
+                        showNotice(`Reply ready for ${task.candidateName} on ${platform}`)
                       }
                       className="rounded-full bg-[#1A1D1F] px-3.5 py-1.5 text-[12.5px] font-medium text-white hover:bg-[#111315] transition-colors"
                     >

@@ -3,7 +3,6 @@ import {
   Activity,
   CheckSquare,
   LayoutGrid,
-  Lightbulb,
   MessageSquare,
   Sparkles,
   Users,
@@ -78,9 +77,6 @@ export function Sidebar({
   badges,
   mobileOpen,
   onCloseMobile,
-  demoMode = true,
-  onToggleDemoMode,
-  onOpenLightBulb,
 }: SidebarProps) {
   const handleSelect = (tab: TabId) => {
     onSelectTab(tab);
@@ -104,7 +100,7 @@ export function Sidebar({
             />
           </div>
           <p className="mt-2 pl-1 text-[11.5px] font-medium tracking-tight text-[#6F767E]">
-            Trumbull, CT · 4th Gen
+            Trumbull, CT
           </p>
         </button>
 
@@ -163,59 +159,23 @@ export function Sidebar({
         })}
       </nav>
 
-      {/* Bottom Floating Utility Icons + Matt Villegas Owner Mini Row */}
-      <div className="mt-6 space-y-3 pt-2">
-        <div className="flex items-center gap-2 px-1">
-          {onOpenLightBulb && (
-            <button
-              type="button"
-              onClick={() => {
-                onOpenLightBulb();
-                onCloseMobile();
-              }}
-              title="Open Screen Guide"
-              aria-label="Open Screen Guide"
-              className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#EBEBEB] bg-white text-[#111111] shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition-all hover:scale-[1.03] hover:border-[#DCDCDC]"
-            >
-              <Lightbulb className="h-4 w-4 text-amber-500" />
-              <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-amber-400" />
-            </button>
-          )}
-
-          {onToggleDemoMode && (
-            <button
-              type="button"
-              onClick={onToggleDemoMode}
-              title={demoMode ? 'Demo Mode active' : 'Demo Mode paused'}
-              className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full border border-[#EBEBEB] bg-white px-3 text-[12px] font-medium text-[#111111] shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition-all hover:border-[#DCDCDC]"
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  demoMode
-                    ? 'animate-live-dot bg-emerald-500 shadow-[0_0_8px_rgba(34,197,94,0.65)]'
-                    : 'bg-[#C4C8CE]'
-                }`}
-              />
-              <span className="truncate text-[#6F767E]">
-                {demoMode ? 'Demo live' : 'Demo off'}
-              </span>
-            </button>
-          )}
-        </div>
-
-        {/* Owner Mini Card */}
-        <div className="flex items-center gap-2.5 rounded-2xl bg-white/80 px-3 py-2.5 ring-1 ring-black/[0.04]">
-          <img
-            src="./assets/avatar-matt.jpg"
-            alt={MVP_COMPANY.owner}
-            className="h-9 w-9 shrink-0 rounded-full object-cover ring-2 ring-white shadow-sm"
-          />
+      {/* Quiet Footer: Matt Villegas Profile Card */}
+      <div className="mt-auto pt-8">
+        <div className="flex items-center gap-3 rounded-2xl bg-white px-3 py-2.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.04]">
+          <div className="relative shrink-0">
+            <img
+              src="./assets/avatar-matt.jpg"
+              alt={MVP_COMPANY.owner}
+              className="h-9 w-9 rounded-full object-cover ring-2 ring-white shadow-sm"
+            />
+            <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
+          </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[13px] font-semibold leading-tight text-[#111111]">
               {MVP_COMPANY.owner}
             </p>
-            <p className="truncate text-[11px] font-medium text-[#6F767E]">
-              Owner · 383 Unity Rd
+            <p className="mt-0.5 truncate text-[11.5px] font-medium text-[#6F767E]">
+              Owner · Trumbull, CT
             </p>
           </div>
         </div>

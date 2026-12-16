@@ -9,7 +9,6 @@ import {
   X,
 } from 'lucide-react';
 import { Candidate, TabId } from '../types';
-import { MVP_COMPANY } from '../data/mvpData';
 
 const CANDIDATE_AVATARS: Record<string, string> = {
   'cand-1': './assets/avatar-mike.jpg',
@@ -94,11 +93,11 @@ export function DemoModeBar({
           </h1>
         </div>
 
-        {/* Right: Pill Search + Black Primary CTA + Circular White Utility Buttons + Owner Portrait */}
-        <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
-          {/* Interactive Pill Search Bar */}
+        {/* Right: Slim Search + Compact Demo Toggle + Primary Guided Demo CTA + Guide Pill */}
+        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          {/* Interactive Slim Pill Search Bar */}
           <div className="relative hidden md:block">
-            <div className="flex w-[240px] items-center gap-2 rounded-full border border-[#EBEBEB] bg-white px-4 py-2.5 text-sm shadow-[0_1px_4px_rgba(0,0,0,0.03)] transition-all focus-within:w-[276px] focus-within:border-[#D0D4D9] focus-within:shadow-[0_4px_14px_rgba(15,23,42,0.06)]">
+            <div className="flex h-10 w-56 items-center gap-2 rounded-full border border-[#EBEBEB] bg-white px-3.5 text-sm shadow-[0_1px_4px_rgba(0,0,0,0.03)] transition-all focus-within:w-64 focus-within:border-[#D0D4D9] focus-within:shadow-[0_4px_14px_rgba(15,23,42,0.06)]">
               <Search className="h-4 w-4 shrink-0 text-[#8C939B]" />
               <input
                 type="text"
@@ -122,9 +121,9 @@ export function DemoModeBar({
                     setSearchFocused(false);
                   }
                 }}
-                placeholder="Search techs, licenses, towns..."
+                placeholder="Search techs, towns..."
                 aria-label="Search technicians or roles"
-                className="w-full bg-transparent text-[13.5px] text-[#111111] placeholder:text-[#6F767E] focus:outline-none"
+                className="w-full bg-transparent text-[13px] text-[#111111] placeholder:text-[#8C939B] focus:outline-none"
               />
               {query && (
                 <button
@@ -207,27 +206,7 @@ export function DemoModeBar({
             )}
           </div>
 
-          {/* Primary Black Pill CTA: Run Demo */}
-          <button
-            type="button"
-            onClick={onWatchLiveAutomation}
-            disabled={isAutomating}
-            className="inline-flex items-center gap-2 rounded-full bg-[#1A1D1F] px-5 py-2.5 text-[13.5px] font-medium text-white shadow-sm transition-all hover:bg-black active:scale-[0.98] disabled:cursor-wait disabled:opacity-75"
-          >
-            {isAutomating ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>Running...</span>
-              </>
-            ) : (
-              <>
-                <Play className="h-3 w-3 fill-current" />
-                <span>Run Demo</span>
-              </>
-            )}
-          </button>
-
-          {/* Compact Demo Mode Toggle Pill */}
+          {/* Subtle Compact Demo Toggle Pill */}
           <button
             type="button"
             role="switch"
@@ -235,9 +214,9 @@ export function DemoModeBar({
             aria-label="Toggle Demo Mode"
             onClick={onToggleDemoMode}
             title={demoMode ? 'Demo Mode is ON' : 'Demo Mode is OFF'}
-            className="hidden h-10 items-center gap-2 rounded-full border border-[#EBEBEB] bg-white px-3.5 text-[12.5px] font-medium text-[#111111] shadow-[0_1px_4px_rgba(0,0,0,0.03)] transition-colors hover:border-[#D5D8DC] sm:inline-flex"
+            className="hidden h-10 items-center gap-2 rounded-full border border-[#EBEBEB] bg-white px-3 text-[12.5px] font-medium text-[#6F767E] shadow-[0_1px_4px_rgba(0,0,0,0.03)] transition-colors hover:border-[#D5D8DC] hover:text-[#111111] sm:inline-flex"
           >
-            <span className="text-[#6F767E]">Demo</span>
+            <span>Demo</span>
             <span
               className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
                 demoMode ? 'bg-emerald-500' : 'bg-[#D4D6D9]'
@@ -251,31 +230,36 @@ export function DemoModeBar({
             </span>
           </button>
 
-          {/* Circular Pure-White Light Bulb Screen Guide Button */}
+          {/* Primary Black Pill CTA: Guided Demo */}
+          <button
+            type="button"
+            onClick={onWatchLiveAutomation}
+            disabled={isAutomating}
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-[#1A1D1F] px-4 text-[13px] font-medium text-white shadow-sm transition-all hover:bg-black active:scale-[0.98] disabled:cursor-wait disabled:opacity-75 sm:px-5"
+          >
+            {isAutomating ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Running...</span>
+              </>
+            ) : (
+              <>
+                <Play className="h-3 w-3 fill-current" />
+                <span>Guided Demo</span>
+              </>
+            )}
+          </button>
+
+          {/* Crisp Pure-White Guide Pill with Amber Light Bulb */}
           <button
             type="button"
             onClick={onOpenLightBulb}
             title={guideTooltip || 'Screen Guide'}
             aria-label="Open Screen Guide"
-            className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#EBEBEB] bg-white text-[#111111] shadow-[0_1px_4px_rgba(0,0,0,0.03)] transition-all hover:border-[#D5D8DC] hover:bg-[#FAFAFA]"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-[#EBEBEB] bg-white px-3.5 text-[13px] font-medium text-[#111111] shadow-[0_1px_4px_rgba(0,0,0,0.03)] transition-all hover:border-[#D5D8DC] hover:bg-[#FAFAFA]"
           >
-            <Lightbulb className="h-[18px] w-[18px] text-amber-500" />
-            <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-amber-400 ring-2 ring-white" />
-          </button>
-
-          {/* Circular Owner Portrait (Matt Villegas) */}
-          <button
-            type="button"
-            onClick={onOpenLightBulb}
-            title={`${MVP_COMPANY.owner} · ${MVP_COMPANY.ownerRole}`}
-            className="relative h-10 w-10 shrink-0 rounded-full ring-2 ring-white shadow-sm transition-transform hover:scale-105 focus:outline-none"
-          >
-            <img
-              src="./assets/avatar-matt.jpg"
-              alt={MVP_COMPANY.owner}
-              className="h-10 w-10 rounded-full object-cover"
-            />
-            <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
+            <Lightbulb className="h-4 w-4 text-amber-500" />
+            <span>Guide</span>
           </button>
         </div>
       </div>

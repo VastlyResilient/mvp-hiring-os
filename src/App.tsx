@@ -4,6 +4,7 @@ import {
   ActivityPost,
   Candidate,
   ConversationThread,
+  PlatformKey,
   TabId,
   TaskCategory,
   TodoTask,
@@ -16,6 +17,7 @@ import {
   JOB_PRESETS,
   LIGHTBULB_GUIDES,
 } from './data/mvpData';
+import { generatePlatformDrafts, parseLinkedInPost } from './utils/copyGenerator';
 import { Sidebar } from './components/Sidebar';
 import { DemoModeBar } from './components/DemoModeBar';
 import { LightBulbModal } from './components/LightBulbModal';
@@ -24,6 +26,35 @@ import { CandidatesView } from './components/CandidatesView';
 import { MessagesView } from './components/MessagesView';
 import { ActivityView } from './components/ActivityView';
 import { TasksView } from './components/TasksView';
+import { PlatformPostMockup } from './components/PlatformPostMockup';
+
+const CAPTURE_PLATFORMS: PlatformKey[] = [
+  'reddit',
+  'facebook',
+  'indeed',
+  'linkedin',
+  'local',
+];
+
+function CapturePreviewMode({ platform }: { platform: PlatformKey }) {
+  const defaultPreset = JOB_PRESETS[0];
+  const parsed = useMemo(
+    () => parseLinkedInPost(defaultPreset.linkedInRawText),
+    [defaultPreset.linkedInRawText]
+  );
+  const matchingDraft = useMemo(() => {
+    const drafts = generatePlatformDrafts(defaultPreset.linkedInRawText, parsed);
+    return drafts.find((d) => d.platform === platform) || drafts[0];
+  }, [defaultPreset.linkedInRawText, parsed, platform]);
+
+  return (
+    <div className="flex min-h-screen items-start justify-center bg-[#F3F4F6]">
+      <div id="capture-root" className="w-full max-w-[760px] bg-[#F3F4F6] p-8">
+        <PlatformPostMockup draft={matchingDraft} />
+      </div>
+    </div>
+  );
+}
 
 interface ToastNotice {
   id: number;
@@ -42,6 +73,22 @@ const TAB_TITLES: Record<TabId, string> = {
 };
 
 export function App() {
+  const captureParam =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('capture')
+      : null;
+
+  if (
+    captureParam &&
+    CAPTURE_PLATFORMS.includes(captureParam as PlatformKey)
+  ) {
+    return <CapturePreviewMode platform={captureParam as PlatformKey} />;
+  }
+
+  return <MainApp />;
+}
+
+function MainApp() {
   const [activeTab, setActiveTab] = useState<TabId>('studio');
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [lightBulbOpen, setLightBulbOpen] = useState<boolean>(false);

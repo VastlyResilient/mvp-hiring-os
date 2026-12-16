@@ -7,9 +7,12 @@ import {
   ChevronUp,
   ClipboardCheck,
   Copy,
+  Download,
   ExternalLink,
+  Eye,
   Loader2,
   MapPin,
+  Pencil,
   Send,
   Sparkles,
 } from 'lucide-react';
@@ -21,6 +24,7 @@ import {
 } from '../types';
 import { JOB_PRESETS } from '../data/mvpData';
 import { generatePlatformDrafts, parseLinkedInPost } from '../utils/copyGenerator';
+import { PlatformPostMockup } from './PlatformPostMockup';
 
 export interface JobStudioViewProps {
   demoMode: boolean;
@@ -172,6 +176,7 @@ export function JobStudioView({
   const [parsedJob, setParsedJob] = useState<ParsedJobSummary>(initialParsed);
   const [drafts, setDrafts] = useState<PlatformDraft[]>(initialDrafts);
   const [activePlatform, setActivePlatform] = useState<PlatformKey>('reddit');
+  const [postViewMode, setPostViewMode] = useState<'preview' | 'edit'>('preview');
 
   const [steps, setSteps] = useState<AgentStep[]>(INITIAL_STEPS);
   const [isRunning, setIsRunning] = useState<boolean>(false);
@@ -747,51 +752,103 @@ export function JobStudioView({
         {/* 2-Column Platform Body */}
         {activeDraft && (
           <div className="grid grid-cols-1 gap-8 p-6 lg:grid-cols-12">
-            {/* Left (7 cols): Editable Headline, Body, Copy/Auto-Post, 2-Line Why */}
+            {/* Left (7 cols): Platform Preview / Edit Text Toggle, Actions, 2-Line Why */}
             <div className="space-y-5 lg:col-span-7">
-              <div>
-                <label
-                  htmlFor={`headline-${activeDraft.platform}`}
-                  className="mb-1.5 block text-[12px] font-medium text-slate-500"
+              {/* Clean 2-Option Segmented Switch */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div
+                  role="tablist"
+                  aria-label="Post view mode"
+                  className="inline-flex rounded-lg border border-[#EBEBEB] bg-[#F5F6F8] p-0.5"
                 >
-                  Headline
-                </label>
-                <input
-                  id={`headline-${activeDraft.platform}`}
-                  type="text"
-                  value={activeDraft.headline}
-                  onChange={(e) =>
-                    handleUpdateDraftField(
-                      activeDraft.platform,
-                      'headline',
-                      e.target.value
-                    )
-                  }
-                  className="w-full rounded-lg border border-[#EBEBEB] bg-white px-3.5 py-2.5 text-[14px] font-medium text-[#0F172A] transition-colors focus:border-[#0E6BB5] focus:outline-none focus:ring-2 focus:ring-[#0E6BB5]/10"
-                />
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={postViewMode === 'preview'}
+                    onClick={() => setPostViewMode('preview')}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12.5px] font-medium transition-all ${
+                      postViewMode === 'preview'
+                        ? 'bg-white text-[#0F172A] shadow-sm'
+                        : 'text-slate-500 hover:text-[#0F172A]'
+                    }`}
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    <span>Platform Preview</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={postViewMode === 'edit'}
+                    onClick={() => setPostViewMode('edit')}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12.5px] font-medium transition-all ${
+                      postViewMode === 'edit'
+                        ? 'bg-white text-[#0F172A] shadow-sm'
+                        : 'text-slate-500 hover:text-[#0F172A]'
+                    }`}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span>Edit Text</span>
+                  </button>
+                </div>
+
+                <span className="text-[12px] text-slate-400">
+                  {postViewMode === 'preview'
+                    ? 'Exact native UI · MVP branded'
+                    : 'Edits sync live to preview'}
+                </span>
               </div>
 
-              <div>
-                <label
-                  htmlFor={`body-${activeDraft.platform}`}
-                  className="mb-1.5 block text-[12px] font-medium text-slate-500"
-                >
-                  Ready-to-post body
-                </label>
-                <textarea
-                  id={`body-${activeDraft.platform}`}
-                  rows={10}
-                  value={activeDraft.body}
-                  onChange={(e) =>
-                    handleUpdateDraftField(
-                      activeDraft.platform,
-                      'body',
-                      e.target.value
-                    )
-                  }
-                  className="w-full rounded-lg border border-[#EBEBEB] bg-white px-3.5 py-3 text-[13.5px] leading-relaxed text-[#0F172A] transition-colors focus:border-[#0E6BB5] focus:outline-none focus:ring-2 focus:ring-[#0E6BB5]/10"
-                />
-              </div>
+              {postViewMode === 'preview' ? (
+                <div className="rounded-xl border border-[#EBEBEB] bg-[#F3F4F6] p-3 sm:p-4">
+                  <PlatformPostMockup draft={activeDraft} />
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor={`headline-${activeDraft.platform}`}
+                      className="mb-1.5 block text-[12px] font-medium text-slate-500"
+                    >
+                      Headline
+                    </label>
+                    <input
+                      id={`headline-${activeDraft.platform}`}
+                      type="text"
+                      value={activeDraft.headline}
+                      onChange={(e) =>
+                        handleUpdateDraftField(
+                          activeDraft.platform,
+                          'headline',
+                          e.target.value
+                        )
+                      }
+                      className="w-full rounded-lg border border-[#EBEBEB] bg-white px-3.5 py-2.5 text-[14px] font-medium text-[#0F172A] transition-colors focus:border-[#0E6BB5] focus:outline-none focus:ring-2 focus:ring-[#0E6BB5]/10"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor={`body-${activeDraft.platform}`}
+                      className="mb-1.5 block text-[12px] font-medium text-slate-500"
+                    >
+                      Ready-to-post body
+                    </label>
+                    <textarea
+                      id={`body-${activeDraft.platform}`}
+                      rows={10}
+                      value={activeDraft.body}
+                      onChange={(e) =>
+                        handleUpdateDraftField(
+                          activeDraft.platform,
+                          'body',
+                          e.target.value
+                        )
+                      }
+                      className="w-full rounded-lg border border-[#EBEBEB] bg-white px-3.5 py-3 text-[13.5px] leading-relaxed text-[#0F172A] transition-colors focus:border-[#0E6BB5] focus:outline-none focus:ring-2 focus:ring-[#0E6BB5]/10"
+                    />
+                  </div>
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
@@ -811,6 +868,15 @@ export function JobStudioView({
                     </>
                   )}
                 </button>
+
+                <a
+                  href={`./previews/${activeDraft.platform}-post.png`}
+                  download={`${activeDraft.platform}-post.png`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#EBEBEB] bg-white px-4 py-2 text-[13px] font-medium text-[#0F172A] transition-colors hover:border-slate-300 hover:bg-[#FAFAFA]"
+                >
+                  <Download className="h-3.5 w-3.5 text-slate-400" />
+                  <span>Download Image</span>
+                </a>
 
                 <button
                   type="button"

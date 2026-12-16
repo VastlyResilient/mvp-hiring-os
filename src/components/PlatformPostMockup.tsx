@@ -1,0 +1,1119 @@
+import { Fragment, ReactNode } from 'react';
+import {
+  Bookmark,
+  Check,
+  CheckCircle2,
+  Globe,
+  MapPin,
+  MessageCircle,
+  MessageSquare,
+  MoreHorizontal,
+  Repeat2,
+  Search,
+  Send,
+  Share2,
+  Star,
+  ThumbsUp,
+  Zap,
+} from 'lucide-react';
+import { PlatformDraft } from '../types';
+import { MVP_COMPANY } from '../data/mvpData';
+
+export interface PlatformPostMockupProps {
+  draft: PlatformDraft;
+  companyLogoWide?: string;
+  companyLogoSquare?: string;
+}
+
+/**
+ * Renders inline **bold** segments without ever leaking raw markdown asterisks.
+ */
+function renderInlineBold(text: string): ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-inherit">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <Fragment key={idx}>{part}</Fragment>;
+  });
+}
+
+/**
+ * Renders multi-paragraph body text cleanly with parsed **bold** spans.
+ */
+function FormattedBody({
+  text,
+  paragraphClassName,
+  headingClassName,
+  detectUppercaseHeadings = false,
+}: {
+  text: string;
+  paragraphClassName: string;
+  headingClassName?: string;
+  detectUppercaseHeadings?: boolean;
+}) {
+  const blocks = text.trim().split(/\n\s*\n/);
+
+  return (
+    <div className="space-y-3">
+      {blocks.map((block, blockIdx) => {
+        const lines = block.split('\n');
+        const firstLine = lines[0]?.trim() || '';
+        const isHeadingBlock =
+          detectUppercaseHeadings &&
+          firstLine.length > 2 &&
+          firstLine.length < 70 &&
+          firstLine === firstLine.toUpperCase() &&
+          /[A-Z]/.test(firstLine) &&
+          !firstLine.startsWith('•') &&
+          !firstLine.startsWith('MVP PLUMBING');
+
+        if (isHeadingBlock) {
+          const restLines = lines.slice(1);
+          return (
+            <div key={blockIdx} className="space-y-1.5">
+              <div className={headingClassName || 'text-[13px] font-bold uppercase tracking-wide text-[#2D2D2D]'}>
+                {firstLine}
+              </div>
+              {restLines.length > 0 && (
+                <div className={paragraphClassName}>
+                  {restLines.map((line, lineIdx) => (
+                    <div key={lineIdx} className={line.trim().startsWith('•') ? 'pl-1' : ''}>
+                      {renderInlineBold(line)}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        }
+
+        return (
+          <div key={blockIdx} className={paragraphClassName}>
+            {lines.map((line, lineIdx) => (
+              <div key={lineIdx}>{renderInlineBold(line)}</div>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Extracts a clean pay string from draft headline or body, defaulting to "$42 – $54/hr".
+ */
+function extractPaySnippet(draft: PlatformDraft): string {
+  const combined = `${draft.headline} ${draft.body}`;
+  const match = combined.match(/\$\d{2,3}\s*(?:–|-|to)\s*\$\d{2,3}\s*(?:\/\s*hr|per\s*hour|an\s*hour)?/i);
+  if (!match) return '$42 – $54/hr';
+  const normalized = match[0]
+    .replace(/\s*\/\s*hr/i, '/hr')
+    .replace(/\s*per\s*hour/i, '/hr')
+    .replace(/\s*an\s*hour/i, '/hr')
+    .replace(/\s*-\s*/g, ' – ')
+    .trim();
+  return normalized.includes('/hr') ? normalized : `${normalized}/hr`;
+}
+
+/**
+ * Extracts the clean core role title for attached hiring cards.
+ */
+function extractRoleTitle(draft: PlatformDraft): string {
+  const combined = `${draft.headline} ${draft.body}`;
+  if (/journeyman plumber|p-2/i.test(combined)) {
+    return 'Licensed Journeyman Plumber (CT P-2)';
+  }
+  if (/apprentice|helper/i.test(combined)) {
+    return 'HVAC & Hydronics Helper / Registered Apprentice';
+  }
+  return 'Licensed HVAC Service Technician (CT S-2 / D-2)';
+}
+
+/* -------------------------------------------------------------------------- */
+/* 1. REDDIT — Exact Authentic Reddit Post UI (Light Mode)                    */
+/* -------------------------------------------------------------------------- */
+function RedditPostMockup({
+  draft,
+  companyLogoWide,
+}: {
+  draft: PlatformDraft;
+  companyLogoWide: string;
+}) {
+  const selectedSub =
+    draft.groups.find((g) => g.selected && g.name === 'r/HVAC') ||
+    draft.groups.find((g) => g.selected && g.name === 'r/Plumbing') ||
+    draft.groups.find((g) => g.selected) ||
+    draft.groups[0];
+  const subredditName = selectedSub?.name || 'r/HVAC';
+  const payCompact = extractPaySnippet(draft).replace(/\s+/g, '');
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-[#D9DDE0] bg-white font-sans text-[#0F1A1C] shadow-[0_8px_28px_rgba(15,23,42,0.08)]">
+      {/* Authentic Reddit Top Chrome Bar */}
+      <div className="flex items-center justify-between gap-3 border-b border-[#EDEFF1] bg-white px-4 py-2.5">
+        <div className="flex items-center gap-2">
+          {/* Official Reddit Orange-Red Circle Emblem */}
+          <svg
+            width="28"
+            height="28"
+            viewBox="0 0 32 32"
+            fill="none"
+            aria-hidden="true"
+            className="shrink-0"
+          >
+            <circle cx="16" cy="16" r="16" fill="#FF4500" />
+            <circle cx="22.8" cy="11.2" r="1.9" fill="#FFFFFF" />
+            <path
+              d="M16.2 12.2L17.9 7.6L21.5 8.5"
+              stroke="#FFFFFF"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <ellipse cx="16" cy="18.2" rx="7.6" ry="5.5" fill="#FFFFFF" />
+            <circle cx="9.2" cy="16.5" r="2.1" fill="#FFFFFF" />
+            <circle cx="22.8" cy="16.5" r="2.1" fill="#FFFFFF" />
+            <circle cx="13.2" cy="17.5" r="1.35" fill="#FF4500" />
+            <circle cx="18.8" cy="17.5" r="1.35" fill="#FF4500" />
+            <path
+              d="M13 20.6C14 21.5 18 21.5 19 20.6"
+              stroke="#FF4500"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
+          </svg>
+          <span className="text-[18px] font-bold tracking-tight text-[#FF4500]">
+            reddit
+          </span>
+        </div>
+
+        {/* Reddit Search Pill */}
+        <div className="flex max-w-[300px] flex-1 items-center gap-2 rounded-full border border-[#EDEFF1] bg-[#E5EBEE] px-3.5 py-1.5 text-[12.5px] text-[#576F76]">
+          <Search className="h-3.5 w-3.5 shrink-0 text-[#576F76]" />
+          <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11.5px] font-semibold text-[#0F1A1C] shadow-sm">
+            {subredditName}
+          </span>
+          <span className="truncate text-[#6E8289]">Search in {subredditName}</span>
+        </div>
+
+        {/* Reddit Create Pill */}
+        <div className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#D9DDE0] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#0F1A1C]">
+          <span className="text-[15px] leading-none font-normal">+</span>
+          <span>Create</span>
+        </div>
+      </div>
+
+      {/* Main Post Container */}
+      <div className="p-5">
+        {/* Subreddit Header Row */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0E6BB5] text-[12px] font-bold text-white ring-2 ring-[#FF4500]/20">
+              r/
+            </div>
+            <div className="min-w-0 text-[12.5px] leading-tight">
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="font-bold text-[#0F1A1C]">{subredditName}</span>
+                <span className="text-[#576F76]">•</span>
+                <span className="text-[#576F76]">2h ago</span>
+              </div>
+              <div className="mt-0.5 text-[12px] text-[#576F76]">
+                Posted by <span className="font-medium text-[#33464C]">u/MVP_Trumbull_CT</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="rounded-full bg-[#FF4500] px-3.5 py-1 text-[12px] font-bold text-white">
+              Join
+            </span>
+            <MoreHorizontal className="h-4 w-4 text-[#576F76]" />
+          </div>
+        </div>
+
+        {/* Post Title + Flair Pill */}
+        <div className="mt-3">
+          <h3 className="text-[19px] leading-[1.3] font-bold tracking-[-0.01em] text-[#0F1A1C]">
+            {draft.headline}
+          </h3>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center rounded-full bg-[#0E6BB5]/10 px-2.5 py-0.5 text-[11.5px] font-semibold text-[#0E6BB5] ring-1 ring-[#0E6BB5]/20">
+              Trumbull, CT · {payCompact}
+            </span>
+            <span className="inline-flex items-center rounded-full bg-[#FFF1EE] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#DC1B16] ring-1 ring-[#DC1B16]/20">
+              Verified Local Shop
+            </span>
+          </div>
+        </div>
+
+        {/* Clean Formatted Body Copy */}
+        <div className="mt-3.5">
+          <FormattedBody
+            text={draft.body}
+            paragraphClassName="text-[13.5px] leading-[1.58] text-[#1C282B] space-y-1"
+          />
+        </div>
+
+        {/* Attached Branded MVP Banner Inside Reddit Post */}
+        <div className="mt-4 overflow-hidden rounded-xl border border-[#DCE1E5] bg-white shadow-sm">
+          {/* MVP Red + MVP Blue Brand Accent Stripe */}
+          <div className="flex h-1.5 w-full">
+            <div className="w-1/2 bg-[#DC1B16]" />
+            <div className="w-1/2 bg-[#0E6BB5]" />
+          </div>
+          <div className="flex flex-col items-center justify-center px-6 py-5 text-center">
+            <img
+              src={companyLogoWide}
+              alt="MVP Plumbing & Heating official logo"
+              className="h-16 w-auto object-contain sm:h-[72px]"
+            />
+            <div className="mt-3 h-px w-full max-w-[460px] bg-[#ECEFF1]" />
+            <p className="mt-3 text-[12.5px] font-semibold tracking-[0.01em] text-[#1C282B]">
+              4th-Generation Family Shop · 383 Unity Rd, Trumbull, CT ·{' '}
+              <span className="text-[#DC1B16]">Now Hiring</span> ·{' '}
+              <span className="text-[#0E6BB5]">{MVP_COMPANY.phone}</span>
+            </p>
+          </div>
+        </div>
+
+        {/* Authentic Reddit Bottom Action Pills */}
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-[12.5px] font-semibold text-[#0F1A1C]">
+          {/* Vote Pill */}
+          <div className="inline-flex items-center rounded-full bg-[#EAEDEF] px-2.5 py-1.5">
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="#FF4500" aria-hidden="true">
+              <path d="M10 2.5L3 10.5H7.2V17.5H12.8V10.5H17L10 2.5Z" />
+            </svg>
+            <span className="mx-1.5 tabular-nums text-[#FF4500]">64</span>
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="#576F76" strokeWidth="1.6" aria-hidden="true">
+              <path d="M10 17.5L17 9.5H12.8V2.5H7.2V9.5H3L10 17.5Z" />
+            </svg>
+          </div>
+
+          {/* Comments Pill */}
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAEDEF] px-3 py-1.5">
+            <MessageSquare className="h-3.5 w-3.5 text-[#33464C]" />
+            <span>24 Comments</span>
+          </div>
+
+          {/* Share Pill */}
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAEDEF] px-3 py-1.5">
+            <Share2 className="h-3.5 w-3.5 text-[#33464C]" />
+            <span>Share</span>
+          </div>
+
+          {/* Save Pill */}
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAEDEF] px-3 py-1.5">
+            <Bookmark className="h-3.5 w-3.5 text-[#33464C]" />
+            <span>Save</span>
+          </div>
+        </div>
+
+        {/* Pinned Top Comment */}
+        <div className="mt-4 border-t border-[#EDEFF1] pt-3.5">
+          <div className="flex items-start gap-2.5">
+            <div className="flex flex-col items-center">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E3EDF5] text-[11px] font-bold text-[#0E6BB5]">
+                FW
+              </div>
+              <div className="mt-1.5 h-9 w-[2px] rounded-full bg-[#E5EBEE]" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+                <span className="font-bold text-[#0F1A1C]">u/FairfieldWrench</span>
+                <span className="rounded bg-[#E8F5E9] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#1B5E20]">
+                  CT S-2 Tech
+                </span>
+                <span className="text-[#576F76]">• 1h ago</span>
+              </div>
+              <p className="mt-1 text-[13px] leading-[1.48] text-[#1C282B]">
+                Can vouch for MVP — see their clean vans around Trumbull &amp; Fairfield all the
+                time. Solid rep in the supply houses.
+              </p>
+              <div className="mt-1.5 flex items-center gap-3 text-[11.5px] font-semibold text-[#576F76]">
+                <span className="inline-flex items-center gap-1 text-[#0F1A1C]">
+                  <span className="text-[#FF4500]">▲</span> 19 <span>▼</span>
+                </span>
+                <span>Reply</span>
+                <span>Share</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 2. FACEBOOK — Exact Authentic Facebook Group Post UI                       */
+/* -------------------------------------------------------------------------- */
+function FacebookPostMockup({
+  draft,
+  companyLogoWide,
+  companyLogoSquare,
+}: {
+  draft: PlatformDraft;
+  companyLogoWide: string;
+  companyLogoSquare: string;
+}) {
+  const selectedGroup =
+    draft.groups.find((g) => g.selected && g.id === 'fb-shelton-community') ||
+    draft.groups.find((g) => g.selected) ||
+    draft.groups[0];
+  const groupName = selectedGroup?.name || 'Shelton, CT Community Group';
+  const membersText =
+    selectedGroup?.id === 'fb-shelton-community'
+      ? '24.6K members'
+      : selectedGroup?.members || '24.6K members';
+  const payRange = extractPaySnippet(draft);
+  const roleTitle = extractRoleTitle(draft);
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-[#DADDE1] bg-white font-sans text-[#050505] shadow-[0_8px_28px_rgba(15,23,42,0.08)]">
+      {/* Authentic Facebook Group Header Bar */}
+      <div className="flex items-center justify-between gap-3 border-b border-[#E4E6EB] bg-white px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {/* Official Facebook Blue Circle 'f' Mark */}
+          <svg
+            width="30"
+            height="30"
+            viewBox="0 0 36 36"
+            fill="none"
+            aria-hidden="true"
+            className="shrink-0"
+          >
+            <circle cx="18" cy="18" r="18" fill="#1877F2" />
+            <path
+              d="M24.2 23.2L25 18H20V14.6C20 13.1 20.7 11.7 23 11.7H25.3V7.3C25.3 7.3 23.2 6.9 21.2 6.9C17 6.9 14.3 9.4 14.3 14.1V18H9.8V23.2H14.3V35.6C15.5 35.8 16.7 36 18 36C18.7 36 19.4 35.9 20 35.8V23.2H24.2Z"
+              fill="#FFFFFF"
+            />
+          </svg>
+          <div className="min-w-0">
+            <div className="truncate text-[14.5px] font-bold leading-tight text-[#050505]">
+              {groupName}
+            </div>
+            <div className="mt-0.5 flex items-center gap-1 text-[12px] text-[#65676B]">
+              <Globe className="h-3 w-3 shrink-0" />
+              <span>Public group</span>
+              <span>·</span>
+              <span>{membersText}</span>
+            </div>
+          </div>
+        </div>
+        <span className="shrink-0 rounded-md bg-[#E7F3FF] px-3 py-1.5 text-[12px] font-semibold text-[#1877F2]">
+          Joined
+        </span>
+      </div>
+
+      {/* Author Row */}
+      <div className="flex items-center justify-between gap-3 px-4 pt-3.5">
+        <div className="flex items-center gap-2.5">
+          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full border border-[#DADDE1] bg-white p-0.5">
+            <img
+              src={companyLogoSquare}
+              alt="MVP Plumbing & Heating avatar"
+              className="h-full w-full object-contain"
+            />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[14.5px] font-semibold leading-tight text-[#050505]">
+                Matt Villegas
+              </span>
+              <span className="rounded bg-[#F0F2F5] px-1.5 py-0.5 text-[11px] font-semibold text-[#0E6BB5]">
+                MVP Plumbing &amp; Heating
+              </span>
+            </div>
+            <div className="mt-0.5 flex items-center gap-1 text-[12px] text-[#65676B]">
+              <span>2h</span>
+              <span>·</span>
+              <Globe className="h-3 w-3" />
+              <span>Trumbull, CT</span>
+            </div>
+          </div>
+        </div>
+
+        <MoreHorizontal className="h-5 w-5 text-[#65676B]" />
+      </div>
+
+      {/* Post Copy */}
+      <div className="px-4 pt-3 pb-3.5">
+        <FormattedBody
+          text={draft.body}
+          paragraphClassName="text-[14px] leading-[1.48] text-[#050505] space-y-1"
+        />
+      </div>
+
+      {/* Crisp Branded MVP Hiring Graphic Card Embedded Inside Facebook Post */}
+      <div className="mx-4 overflow-hidden rounded-xl border border-[#DCE1E8] bg-white shadow-sm">
+        {/* Split MVP Blue & MVP Red Top Accent Bar */}
+        <div className="flex h-2 w-full">
+          <div className="w-1/2 bg-[#0E6BB5]" />
+          <div className="w-1/2 bg-[#DC1B16]" />
+        </div>
+
+        <div className="px-6 py-5 text-center">
+          <img
+            src={companyLogoWide}
+            alt="MVP Plumbing & Heating official logo"
+            className="mx-auto h-16 w-auto object-contain sm:h-[76px]"
+          />
+
+          <div className="mt-3.5 inline-flex items-center gap-1.5 rounded-full bg-[#DC1B16] px-3.5 py-1 text-[11.5px] font-bold tracking-[0.06em] text-white uppercase">
+            NOW HIRING · TRUMBULL, CT
+          </div>
+
+          <div className="mt-2.5 text-[17px] font-bold tracking-tight text-[#0F172A]">
+            {roleTitle}
+          </div>
+
+          <div className="mt-3 inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2 text-[13px] font-semibold text-[#0F172A]">
+            <span className="text-[#0E6BB5]">{payRange}</span>
+            <span className="text-slate-300">·</span>
+            <span>Take-Home Van</span>
+            <span className="text-slate-300">·</span>
+            <span>Mon–Fri 7–5</span>
+          </div>
+        </div>
+
+        {/* Bottom Contact Strip */}
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-[#0E6BB5] px-4 py-2.5 text-[12.5px] font-semibold text-white">
+          <span>Call or Text Matt: {MVP_COMPANY.phone}</span>
+          <span className="opacity-60">·</span>
+          <span>mvpplumb.com</span>
+        </div>
+      </div>
+
+      {/* Authentic Facebook Reaction Summary Bar */}
+      <div className="flex items-center justify-between px-4 py-2.5 text-[13px] text-[#65676B]">
+        <div className="flex items-center gap-1.5">
+          <div className="flex -space-x-1">
+            <span className="flex h-[19px] w-[19px] items-center justify-center rounded-full bg-[#1877F2] text-white ring-2 ring-white">
+              <ThumbsUp className="h-2.5 w-2.5 fill-white" />
+            </span>
+            <span className="flex h-[19px] w-[19px] items-center justify-center rounded-full bg-[#F33E58] text-[10px] text-white ring-2 ring-white">
+              ❤
+            </span>
+          </div>
+          <span className="tabular-nums">47</span>
+        </div>
+        <div className="flex items-center gap-3 text-[12.5px]">
+          <span>19 Comments</span>
+          <span>11 Shares</span>
+        </div>
+      </div>
+
+      {/* Action Buttons Row */}
+      <div className="mx-4 grid grid-cols-3 border-y border-[#E4E6EB] py-1 text-[13.5px] font-semibold text-[#65676B]">
+        <div className="flex items-center justify-center gap-2 rounded-md py-1.5">
+          <ThumbsUp className="h-4 w-4" />
+          <span>Like</span>
+        </div>
+        <div className="flex items-center justify-center gap-2 rounded-md py-1.5">
+          <MessageCircle className="h-4 w-4" />
+          <span>Comment</span>
+        </div>
+        <div className="flex items-center justify-center gap-2 rounded-md py-1.5">
+          <Share2 className="h-4 w-4" />
+          <span>Share</span>
+        </div>
+      </div>
+
+      {/* Realistic Local Facebook Comment */}
+      <div className="px-4 py-3.5">
+        <div className="flex items-start gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#6366F1] text-[11.5px] font-bold text-white">
+            LR
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="relative inline-block max-w-full rounded-2xl bg-[#F0F2F5] px-3.5 py-2">
+              <div className="text-[12.5px] font-semibold text-[#050505]">
+                Lisa Russo-Keller
+              </div>
+              <p className="mt-0.5 text-[13.5px] leading-[1.4] text-[#050505]">
+                Tagging my brother{' '}
+                <span className="font-semibold text-[#1877F2]">@Mike Russo</span>!! Right down
+                Route 8 in Trumbull — family owned!
+              </p>
+              <span className="absolute -right-2 -bottom-2 flex items-center gap-0.5 rounded-full bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-[#65676B] shadow-sm ring-1 ring-black/5">
+                <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#1877F2] text-white">
+                  <ThumbsUp className="h-2 w-2 fill-white" />
+                </span>
+                <span>6</span>
+              </span>
+            </div>
+            <div className="mt-1.5 flex items-center gap-3 pl-3 text-[11.5px] font-semibold text-[#65676B]">
+              <span className="font-normal">42m</span>
+              <span>Like</span>
+              <span>Reply</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 3. INDEED — Exact Authentic Indeed Job Listing UI                          */
+/* -------------------------------------------------------------------------- */
+function IndeedPostMockup({
+  draft,
+  companyLogoSquare,
+}: {
+  draft: PlatformDraft;
+  companyLogoSquare: string;
+}) {
+  const payRange = extractPaySnippet(draft).replace('/hr', ' an hour');
+
+  const benefits = [
+    '401(k) matching',
+    'Company truck',
+    'Health insurance',
+    'Paid time off',
+    'Tool allowance',
+  ];
+
+  const isPlumbing = /plumber|p-2/i.test(`${draft.headline} ${draft.body}`);
+  const isApprentice = /apprentice|helper/i.test(`${draft.headline} ${draft.body}`);
+
+  const screeningQuestions = isApprentice
+    ? [
+        'Have you completed HVAC/Plumbing trade school (Porter & Chester, Lincoln Tech, Bullard-Havens) or logged helper hours?',
+        'Do you currently hold an EPA Section 608 certification or OSHA-10 card?',
+        'Can you commute reliably to 383 Unity Rd, Trumbull, CT 06611 by 7:00 AM Mon–Fri?',
+      ]
+    : isPlumbing
+      ? [
+          'Do you currently hold an active Connecticut P-2 or P-1 plumbing license?',
+          'How many years of residential boiler, tankless water heater & finish experience do you have?',
+          'What town do you commute from (to Trumbull, CT 06611) and is your driving record clean?',
+        ]
+      : [
+          'Do you currently hold an active CT S-2, D-2, or B-2 license and EPA 608 Universal?',
+          'How many years of independent residential boiler, heat pump & A/C diagnostic experience do you have?',
+          'What town do you commute from (to Trumbull, CT 06611), and do you have a clean CT driving record?',
+        ];
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-[#D4D2D0] bg-white font-sans text-[#2D2D2D] shadow-[0_8px_28px_rgba(15,23,42,0.08)]">
+      {/* Authentic Indeed Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E2E0] bg-white px-5 py-3">
+        <div className="flex items-center gap-5">
+          {/* Classic Indeed Blue Wordmark */}
+          <div className="relative flex items-baseline">
+            <svg
+              width="78"
+              height="24"
+              viewBox="0 0 92 28"
+              fill="none"
+              aria-label="indeed"
+              className="shrink-0"
+            >
+              <path
+                d="M7.5 6.8C10.5 2.4 17.5 1.4 22.8 4.4"
+                stroke="#2557A7"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+              />
+              <circle cx="14.2" cy="7.2" r="2.5" fill="#2557A7" />
+              <text
+                x="11"
+                y="24"
+                fill="#2557A7"
+                fontFamily="Inter, system-ui, sans-serif"
+                fontWeight="800"
+                fontSize="21"
+                letterSpacing="-0.6"
+              >
+                indeed
+              </text>
+            </svg>
+          </div>
+          <span className="hidden border-b-2 border-[#2557A7] pb-0.5 text-[12.5px] font-semibold text-[#2D2D2D] sm:inline">
+            Find jobs
+          </span>
+        </div>
+
+        <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4D2D0] bg-[#F8F7F6] px-3 py-1 text-[12px] font-medium text-[#4B4B4B]">
+          <MapPin className="h-3.5 w-3.5 text-[#2557A7]" />
+          <span>Jobs in Trumbull, CT 06611</span>
+        </div>
+      </div>
+
+      {/* Job Header Card */}
+      <div className="border-b border-[#E4E2E0] p-5">
+        <div className="flex items-start gap-3.5">
+          {/* Exact MVP Square Company Logo */}
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#E4E2E0] bg-white p-1.5 shadow-sm">
+            <img
+              src={companyLogoSquare}
+              alt="MVP Plumbing & Heating logo"
+              className="h-full w-full object-contain"
+            />
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[19px] leading-[1.28] font-bold text-[#2D2D2D]">
+              {draft.headline}
+            </h3>
+
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px]">
+              <span className="font-semibold text-[#2557A7] underline decoration-[#2557A7]/40 underline-offset-2">
+                {MVP_COMPANY.legalName}
+              </span>
+              <span className="inline-flex items-center gap-1 font-bold text-[#2D2D2D]">
+                5.0
+                <Star className="h-3.5 w-3.5 fill-[#2D2D2D] text-[#2D2D2D]" />
+              </span>
+              <span className="text-[#767676]">·</span>
+              <span className="text-[#4B4B4B]">Trumbull, CT 06611</span>
+            </div>
+
+            {/* Indeed Key Fact Badges */}
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[12.5px] font-semibold">
+              <span className="inline-flex items-center gap-1 rounded-md bg-[#E8F5E9] px-2.5 py-1 text-[#1B5E20]">
+                <Check className="h-3.5 w-3.5" />
+                {payRange}
+              </span>
+              <span className="rounded-md bg-[#F3F2F1] px-2.5 py-1 text-[#2D2D2D]">
+                Full-time
+              </span>
+              <span className="rounded-md bg-[#F3F2F1] px-2.5 py-1 text-[#2D2D2D]">
+                Monday to Friday
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Apply Now CTA + Responsive Employer */}
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center justify-center rounded-lg bg-[#2557A7] px-5 py-2.5 text-[14px] font-bold text-white shadow-sm">
+            Apply now
+          </span>
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#E4E2E0] text-[#2D2D2D]">
+            <Bookmark className="h-4 w-4" />
+          </span>
+          <div className="inline-flex items-center gap-1.5 rounded-md bg-[#EEF4FB] px-3 py-1.5 text-[12px] font-medium text-[#1D478A]">
+            <Zap className="h-3.5 w-3.5 fill-[#2557A7] text-[#2557A7]" />
+            <span>Responsive employer · Typically responds within 1 day</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Structured Indeed Body Sections */}
+      <div className="divide-y divide-[#E4E2E0]">
+        {/* Pay & Benefits */}
+        <div className="px-5 py-4">
+          <h4 className="text-[15px] font-bold text-[#2D2D2D]">Pay &amp; Benefits</h4>
+          <p className="mt-0.5 text-[12px] text-[#767676]">
+            Pulled from the full job description
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {benefits.map((benefit) => (
+              <span
+                key={benefit}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#D4D2D0] bg-[#FAF9F8] px-2.5 py-1 text-[12px] font-semibold text-[#2D2D2D]"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#0E6BB5]" />
+                {benefit}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Job Details & Full Description */}
+        <div className="px-5 py-4">
+          <h4 className="mb-3 text-[15px] font-bold text-[#2D2D2D]">
+            Full job description
+          </h4>
+          <FormattedBody
+            text={draft.body}
+            detectUppercaseHeadings
+            headingClassName="text-[12.5px] font-bold uppercase tracking-wide text-[#0E6BB5]"
+            paragraphClassName="text-[13.5px] leading-[1.55] text-[#2D2D2D] space-y-1"
+          />
+        </div>
+
+        {/* Application Questions Box */}
+        <div className="bg-[#FAF9F8] px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-[14px] font-bold text-[#2D2D2D]">
+              Application Questions
+            </h4>
+            <span className="rounded bg-[#E8F0FE] px-2 py-0.5 text-[11px] font-semibold text-[#2557A7]">
+              MVP CT License Screening · Quick Apply
+            </span>
+          </div>
+          <ul className="mt-2.5 space-y-2">
+            {screeningQuestions.map((q, i) => (
+              <li
+                key={i}
+                className="flex items-start justify-between gap-3 rounded-lg border border-[#E4E2E0] bg-white px-3 py-2 text-[12.5px] text-[#2D2D2D]"
+              >
+                <span>
+                  <span className="mr-1.5 font-semibold text-[#2557A7]">{i + 1}.</span>
+                  {q}
+                </span>
+                <span className="shrink-0 rounded bg-[#F3F2F1] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#595959]">
+                  Required
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 4. LINKEDIN — Exact Authentic LinkedIn Feed Post UI                        */
+/* -------------------------------------------------------------------------- */
+function LinkedInPostMockup({
+  draft,
+  companyLogoWide,
+  companyLogoSquare,
+}: {
+  draft: PlatformDraft;
+  companyLogoWide: string;
+  companyLogoSquare: string;
+}) {
+  const roleTitle = extractRoleTitle(draft);
+  const payRange = extractPaySnippet(draft);
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-[#E0DFDC] bg-white font-sans text-[#191919] shadow-[0_8px_28px_rgba(15,23,42,0.08)]">
+      {/* Authentic LinkedIn Top Accent Bar */}
+      <div className="flex items-center justify-between border-b border-[#EBEBEB] bg-white px-4 py-2.5">
+        <div className="flex items-center gap-2.5">
+          {/* Official LinkedIn Blue 'in' Badge */}
+          <svg
+            width="26"
+            height="26"
+            viewBox="0 0 28 28"
+            fill="none"
+            aria-hidden="true"
+            className="shrink-0"
+          >
+            <rect width="28" height="28" rx="4" fill="#0A66C2" />
+            <circle cx="8.2" cy="8.2" r="2" fill="#FFFFFF" />
+            <rect x="6.5" y="11.5" width="3.4" height="10.2" fill="#FFFFFF" />
+            <path
+              d="M12.5 11.5H15.8V13C16.5 11.9 17.8 11.2 19.4 11.2C22.4 11.2 23.5 13 23.5 16V21.7H20.1V16.6C20.1 15 19.5 14.1 18.1 14.1C16.6 14.1 15.9 15.1 15.9 16.6V21.7H12.5V11.5Z"
+              fill="#FFFFFF"
+            />
+          </svg>
+          <span className="text-[13.5px] font-semibold text-[#191919]">Feed</span>
+        </div>
+
+        <div className="flex items-center gap-2 rounded-md bg-[#EDF3F8] px-3 py-1 text-[12px] text-[#5E6D77]">
+          <Search className="h-3.5 w-3.5" />
+          <span>MVP Plumbing &amp; Heating · Trumbull, CT</span>
+        </div>
+      </div>
+
+      {/* Author Row */}
+      <div className="flex items-start justify-between gap-3 px-5 pt-4">
+        <div className="flex items-start gap-3">
+          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full border border-[#DCE1E8] bg-white p-1">
+            <img
+              src={companyLogoSquare}
+              alt="Matt Villegas — MVP Plumbing & Heating"
+              className="h-full w-full object-contain"
+            />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[14.5px] font-semibold text-[#191919]">
+                Matt Villegas
+              </span>
+              <span className="text-[12.5px] text-[#666666]">• 1st</span>
+            </div>
+            <p className="text-[12px] leading-snug text-[#666666]">
+              Owner at MVP Plumbing &amp; Heating, LLC · 4th-Gen Craftsmanship (Trumbull, CT)
+            </p>
+            <div className="mt-0.5 flex items-center gap-1 text-[12px] text-[#666666]">
+              <span>3h</span>
+              <span>·</span>
+              <Globe className="h-3 w-3" />
+            </div>
+          </div>
+        </div>
+
+        <span className="shrink-0 rounded-full px-2.5 py-1 text-[13.5px] font-semibold text-[#0A66C2]">
+          + Follow
+        </span>
+      </div>
+
+      {/* Founder Post Copy */}
+      <div className="px-5 pt-3.5 pb-4">
+        <FormattedBody
+          text={draft.body}
+          paragraphClassName="text-[14px] leading-[1.52] text-[#191919] space-y-1"
+        />
+        {draft.hashtagsOrTags.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-x-2 gap-y-1 text-[13px] font-semibold text-[#0A66C2]">
+            {draft.hashtagsOrTags.map((tag) => (
+              <span key={tag}>{tag.startsWith('#') ? tag : `#${tag.replace(/\s+/g, '')}`}</span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Attached LinkedIn Hiring Card */}
+      <div className="mx-5 overflow-hidden rounded-xl border border-[#DCE1E8] bg-white">
+        <div className="flex h-1 w-full">
+          <div className="w-1/2 bg-[#0E6BB5]" />
+          <div className="w-1/2 bg-[#DC1B16]" />
+        </div>
+        <div className="flex flex-col items-start justify-between gap-4 bg-[#F8FAFD] px-5 py-4 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-3">
+              <img
+                src={companyLogoWide}
+                alt="MVP Plumbing & Heating official logo"
+                className="h-11 w-auto object-contain"
+              />
+              <span className="rounded bg-[#DC1B16]/10 px-2 py-0.5 text-[10.5px] font-bold tracking-wider text-[#DC1B16] uppercase">
+                Hiring
+              </span>
+            </div>
+            <div className="mt-2.5 text-[15px] font-bold leading-snug text-[#191919]">
+              {roleTitle} · <span className="text-[#0E6BB5]">{payRange}</span>
+            </div>
+            <div className="mt-0.5 text-[12.5px] text-[#666666]">
+              MVP Plumbing &amp; Heating · Trumbull, CT (On-site / Fairfield County Routes)
+            </div>
+          </div>
+
+          <span className="shrink-0 rounded-full bg-[#0A66C2] px-4 py-1.5 text-[13px] font-semibold text-white">
+            View job
+          </span>
+        </div>
+      </div>
+
+      {/* LinkedIn Reaction Summary Row */}
+      <div className="flex items-center justify-between px-5 py-2.5 text-[12px] text-[#666666]">
+        <div className="flex items-center gap-1.5">
+          <div className="flex -space-x-1">
+            <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#378FE9] text-[10px] text-white ring-2 ring-white">
+              👍
+            </span>
+            <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#6DAE4F] text-[10px] text-white ring-2 ring-white">
+              👏
+            </span>
+            <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#F5BB5C] text-[10px] text-white ring-2 ring-white">
+              💡
+            </span>
+          </div>
+          <span className="tabular-nums font-medium">53</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span>8 comments</span>
+          <span>•</span>
+          <span>6 reposts</span>
+        </div>
+      </div>
+
+      {/* LinkedIn Action Bar */}
+      <div className="mx-4 grid grid-cols-4 border-t border-[#EBEBEB] py-1.5 text-[13px] font-semibold text-[#666666]">
+        <div className="flex items-center justify-center gap-1.5 rounded py-1.5">
+          <ThumbsUp className="h-4 w-4" />
+          <span>Like</span>
+        </div>
+        <div className="flex items-center justify-center gap-1.5 rounded py-1.5">
+          <MessageSquare className="h-4 w-4" />
+          <span>Comment</span>
+        </div>
+        <div className="flex items-center justify-center gap-1.5 rounded py-1.5">
+          <Repeat2 className="h-4 w-4" />
+          <span>Repost</span>
+        </div>
+        <div className="flex items-center justify-center gap-1.5 rounded py-1.5">
+          <Send className="h-4 w-4" />
+          <span>Send</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 5. LOCAL — Exact Authentic Craigslist Fairfield County + CT Trade Board UI */
+/* -------------------------------------------------------------------------- */
+function LocalCraigslistPostMockup({
+  draft,
+  companyLogoWide,
+}: {
+  draft: PlatformDraft;
+  companyLogoWide: string;
+}) {
+  const payRange = extractPaySnippet(draft);
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-[#CCCCCC] bg-white font-sans text-[#222222] shadow-[0_8px_28px_rgba(15,23,42,0.08)]">
+      {/* Authentic Craigslist Header Bar */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-[#CCCCCC] bg-[#F4F4F4] px-4 py-2.5 text-[13px]">
+        {/* Classic CL Circle Badge */}
+        <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#CCCCCC] bg-white text-[12px] font-bold text-[#551A8B]">
+          CL
+        </span>
+        <span className="text-[#888888]">&gt;</span>
+        <span className="rounded border border-[#D4D4D4] bg-white px-2 py-0.5 text-[12.5px] font-medium text-[#0000EE]">
+          fairfield county, CT
+        </span>
+        <span className="text-[#888888]">&gt;</span>
+        <span className="rounded border border-[#D4D4D4] bg-white px-2 py-0.5 text-[12.5px] font-medium text-[#0000EE]">
+          jobs
+        </span>
+        <span className="text-[#888888]">&gt;</span>
+        <span className="rounded border border-[#D4D4D4] bg-white px-2 py-0.5 text-[12.5px] font-medium text-[#551A8B]">
+          skilled trades / artisan
+        </span>
+      </div>
+
+      {/* Main Listing Content */}
+      <div className="p-5">
+        {/* Reply Button + Favorite + Meta Row */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E5E5] pb-3.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center rounded bg-[#2E7D32] px-4 py-1.5 text-[13.5px] font-bold text-white shadow-sm">
+              reply
+            </span>
+            <span className="inline-flex items-center gap-1 rounded border border-[#D4D4D4] bg-[#FAFAFA] px-2.5 py-1 text-[12.5px] text-[#444444]">
+              <Star className="h-3.5 w-3.5 text-[#D97706]" />
+              <span>favorite</span>
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#666666]">
+            <span>posted 2 hours ago</span>
+            <span>·</span>
+            <span className="font-medium text-[#222222]">
+              Trumbull, CT (383 Unity Rd)
+            </span>
+          </div>
+        </div>
+
+        {/* Listing Headline */}
+        <h3 className="mt-4 text-[19px] leading-[1.3] font-bold text-[#222222]">
+          {draft.headline}{' '}
+          <span className="text-[15px] font-normal text-[#555555]">(Trumbull, CT)</span>
+        </h3>
+
+        {/* Branded MVP Company Card at Top of Listing */}
+        <div className="mt-4 overflow-hidden rounded-lg border border-[#DCDCDC] bg-white">
+          <div className="flex h-1.5 w-full">
+            <div className="w-1/2 bg-[#DC1B16]" />
+            <div className="w-1/2 bg-[#0E6BB5]" />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5">
+            <img
+              src={companyLogoWide}
+              alt="MVP Plumbing & Heating official logo"
+              className="h-12 w-auto object-contain"
+            />
+            <div className="flex flex-col items-start gap-1 text-[12.5px] sm:items-end">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF8E1] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#92400E] ring-1 ring-[#F59E0B]/30">
+                <span>5.0★ Local Family Shop</span>
+              </div>
+              <div className="font-semibold text-[#0F172A]">
+                <span className="text-[#0E6BB5]">{MVP_COMPANY.phone}</span>
+                <span className="mx-1.5 text-slate-300">·</span>
+                <span className="text-[#475569]">mvpplumb.com</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 2-Column Classic Craigslist Body + Right Attributes Box */}
+        <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-12">
+          {/* Left: Clean Listing Copy */}
+          <div className="md:col-span-7">
+            <FormattedBody
+              text={draft.body}
+              detectUppercaseHeadings
+              headingClassName="text-[12.5px] font-bold uppercase tracking-wide text-[#0E6BB5]"
+              paragraphClassName="text-[13.5px] leading-[1.56] text-[#222222] space-y-1"
+            />
+          </div>
+
+          {/* Right: Authentic Craigslist Attributes Box */}
+          <div className="md:col-span-5">
+            <div className="rounded-lg border border-[#DCDCDC] bg-[#F9F9F9] p-3.5">
+              <div className="mb-3 flex items-center gap-2 rounded border border-[#E2E2E2] bg-white px-2.5 py-2 text-[12px] text-[#333333]">
+                <MapPin className="h-4 w-4 shrink-0 text-[#DC1B16]" />
+                <div className="leading-tight">
+                  <div className="font-semibold text-[#111111]">383 Unity Rd</div>
+                  <div className="text-[11px] text-[#666666]">Trumbull, CT 06611</div>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 text-[12px]">
+                <div className="rounded border border-[#E4E4E4] bg-white px-2.5 py-1.5">
+                  <span className="text-[#666666]">compensation: </span>
+                  <strong className="font-bold text-[#111111]">{payRange} + van</strong>
+                </div>
+                <div className="rounded border border-[#E4E4E4] bg-white px-2.5 py-1.5">
+                  <span className="text-[#666666]">employment type: </span>
+                  <strong className="font-bold text-[#111111]">full-time</strong>
+                </div>
+                <div className="rounded border border-[#E4E4E4] bg-white px-2.5 py-1.5">
+                  <span className="text-[#666666]">location: </span>
+                  <strong className="font-bold text-[#111111]">Trumbull, CT 06611</strong>
+                </div>
+                <div className="rounded border border-[#E4E4E4] bg-white px-2.5 py-1.5">
+                  <span className="text-[#666666]">CTDOL Sponsor: </span>
+                  <strong className="font-bold text-[#0E6BB5]">Yes</strong>
+                </div>
+              </div>
+
+              <div className="mt-3 border-t border-[#E4E4E4] pt-2.5 text-[11px] leading-relaxed text-[#666666]">
+                Cross-posted to <strong className="text-[#333333]">CHCC / CT-PHCC</strong> &amp;{' '}
+                <strong className="text-[#333333]">Porter &amp; Chester / Lincoln Tech</strong>{' '}
+                trade boards.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function PlatformPostMockup({
+  draft,
+  companyLogoWide = './mvp-logo-wide.webp',
+  companyLogoSquare = './mvp-logo.png',
+}: PlatformPostMockupProps) {
+  switch (draft.platform) {
+    case 'reddit':
+      return <RedditPostMockup draft={draft} companyLogoWide={companyLogoWide} />;
+    case 'facebook':
+      return (
+        <FacebookPostMockup
+          draft={draft}
+          companyLogoWide={companyLogoWide}
+          companyLogoSquare={companyLogoSquare}
+        />
+      );
+    case 'indeed':
+      return <IndeedPostMockup draft={draft} companyLogoSquare={companyLogoSquare} />;
+    case 'linkedin':
+      return (
+        <LinkedInPostMockup
+          draft={draft}
+          companyLogoWide={companyLogoWide}
+          companyLogoSquare={companyLogoSquare}
+        />
+      );
+    case 'local':
+      return <LocalCraigslistPostMockup draft={draft} companyLogoWide={companyLogoWide} />;
+  }
+}

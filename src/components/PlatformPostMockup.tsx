@@ -17,12 +17,65 @@ import {
   Zap,
 } from 'lucide-react';
 import { PlatformDraft } from '../types';
-import { MVP_COMPANY } from '../data/mvpData';
+import { MVP_COMPANY, REAL_CT_GROUPS } from '../data/mvpData';
+
+export interface TopCommentOverride {
+  author: string;
+  handle: string;
+  text: string;
+  timestamp?: string;
+}
 
 export interface PlatformPostMockupProps {
   draft: PlatformDraft;
   companyLogoWide?: string;
   companyLogoSquare?: string;
+  groupNameOverride?: string;
+  postedAtOverride?: string;
+  interactionsOverride?: number;
+  commentsCountOverride?: number;
+  topCommentOverride?: TopCommentOverride;
+  compact?: boolean;
+}
+
+function getAuthorInitials(author: string): string {
+  const cleaned = author.replace(/^u\//i, '').trim();
+  if (!cleaned) return 'CT';
+  const parts = cleaned.split(/[\s_-]+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  const caps = cleaned.match(/[A-Z]/g);
+  if (caps && caps.length >= 2) {
+    return `${caps[0]}${caps[1]}`;
+  }
+  return cleaned.slice(0, 2).toUpperCase();
+}
+
+function renderTextWithMentions(text: string): ReactNode[] {
+  const parts = text.split(/(@[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?|@[A-Za-z0-9_.-]+)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('@') && part.length > 1) {
+      return (
+        <span key={idx} className="font-semibold text-[#1877F2]">
+          {part}
+        </span>
+      );
+    }
+    return <Fragment key={idx}>{part}</Fragment>;
+  });
+}
+
+function formatGroupMembersLabel(groupName: string, fallback: string): string {
+  const matched = REAL_CT_GROUPS.find(
+    (g) => g.name.toLowerCase() === groupName.toLowerCase()
+  );
+  if (!matched) return fallback;
+  const numMatch = matched.members.match(/^([\d.]+[kK]\+?)/);
+  if (numMatch) {
+    return `${numMatch[1].toUpperCase()} members`;
+  }
+  return matched.members;
 }
 
 /**
@@ -140,20 +193,51 @@ function extractRoleTitle(draft: PlatformDraft): string {
 function RedditPostMockup({
   draft,
   companyLogoWide,
+  groupNameOverride,
+  postedAtOverride,
+  interactionsOverride,
+  commentsCountOverride,
+  topCommentOverride,
+  compact = false,
 }: {
   draft: PlatformDraft;
   companyLogoWide: string;
+  groupNameOverride?: string;
+  postedAtOverride?: string;
+  interactionsOverride?: number;
+  commentsCountOverride?: number;
+  topCommentOverride?: TopCommentOverride;
+  compact?: boolean;
 }) {
   const selectedSub =
     draft.groups.find((g) => g.selected && g.name === 'r/HVAC') ||
     draft.groups.find((g) => g.selected && g.name === 'r/Plumbing') ||
     draft.groups.find((g) => g.selected) ||
     draft.groups[0];
-  const subredditName = selectedSub?.name || 'r/HVAC';
+  const subredditName = groupNameOverride || selectedSub?.name || 'r/HVAC';
+  const postedAt = postedAtOverride || '2h ago';
+  const upvotesCount = interactionsOverride ?? 64;
+  const commentsCount = commentsCountOverride ?? 24;
   const payCompact = extractPaySnippet(draft).replace(/\s+/g, '');
 
+  const commentAuthor = topCommentOverride?.author || 'u/FairfieldWrench';
+  const commentHandle = topCommentOverride?.handle || 'CT S-2 Tech';
+  const commentTimestamp = topCommentOverride?.timestamp || '1h ago';
+  const commentText =
+    topCommentOverride?.text ||
+    'Can vouch for MVP — see their clean vans around Trumbull & Fairfield all the time. Solid rep in the supply houses.';
+  const commentInitials = topCommentOverride
+    ? getAuthorInitials(topCommentOverride.author)
+    : 'FW';
+
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#D9DDE0] bg-white font-sans text-[#0F1A1C] shadow-[0_8px_28px_rgba(15,23,42,0.08)]">
+    <div
+      className={`overflow-hidden rounded-2xl border border-[#D9DDE0] bg-white font-sans text-[#0F1A1C] ${
+        compact
+          ? 'shadow-[0_2px_12px_rgba(15,23,42,0.06)]'
+          : 'shadow-[0_8px_28px_rgba(15,23,42,0.08)]'
+      }`}
+    >
       {/* Authentic Reddit Top Chrome Bar */}
       <div className="flex items-center justify-between gap-3 border-b border-[#EDEFF1] bg-white px-4 py-2.5">
         <div className="flex items-center gap-2">
@@ -209,7 +293,7 @@ function RedditPostMockup({
       </div>
 
       {/* Main Post Container */}
-      <div className="p-5">
+      <div className={compact ? 'p-4' : 'p-5'}>
         {/* Subreddit Header Row */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -220,7 +304,7 @@ function RedditPostMockup({
               <div className="flex flex-wrap items-center gap-1">
                 <span className="font-bold text-[#0F1A1C]">{subredditName}</span>
                 <span className="text-[#576F76]">•</span>
-                <span className="text-[#576F76]">2h ago</span>
+                <span className="text-[#576F76]">{postedAt}</span>
               </div>
               <div className="mt-0.5 text-[12px] text-[#576F76]">
                 Posted by <span className="font-medium text-[#33464C]">u/MVP_Trumbull_CT</span>
@@ -266,11 +350,19 @@ function RedditPostMockup({
             <div className="w-1/2 bg-[#DC1B16]" />
             <div className="w-1/2 bg-[#0E6BB5]" />
           </div>
-          <div className="flex flex-col items-center justify-center px-6 py-5 text-center">
+          <div
+            className={`flex flex-col items-center justify-center text-center ${
+              compact ? 'px-5 py-4' : 'px-6 py-5'
+            }`}
+          >
             <img
               src={companyLogoWide}
               alt="MVP Plumbing & Heating official logo"
-              className="h-16 w-auto object-contain sm:h-[72px]"
+              className={
+                compact
+                  ? 'h-12 w-auto object-contain sm:h-14'
+                  : 'h-16 w-auto object-contain sm:h-[72px]'
+              }
             />
             <div className="mt-3 h-px w-full max-w-[460px] bg-[#ECEFF1]" />
             <p className="mt-3 text-[12.5px] font-semibold tracking-[0.01em] text-[#1C282B]">
@@ -288,7 +380,7 @@ function RedditPostMockup({
             <svg width="15" height="15" viewBox="0 0 20 20" fill="#FF4500" aria-hidden="true">
               <path d="M10 2.5L3 10.5H7.2V17.5H12.8V10.5H17L10 2.5Z" />
             </svg>
-            <span className="mx-1.5 tabular-nums text-[#FF4500]">64</span>
+            <span className="mx-1.5 tabular-nums text-[#FF4500]">{upvotesCount}</span>
             <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="#576F76" strokeWidth="1.6" aria-hidden="true">
               <path d="M10 17.5L17 9.5H12.8V2.5H7.2V9.5H3L10 17.5Z" />
             </svg>
@@ -297,7 +389,9 @@ function RedditPostMockup({
           {/* Comments Pill */}
           <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAEDEF] px-3 py-1.5">
             <MessageSquare className="h-3.5 w-3.5 text-[#33464C]" />
-            <span>24 Comments</span>
+            <span>
+              {commentsCount} {commentsCount === 1 ? 'Comment' : 'Comments'}
+            </span>
           </div>
 
           {/* Share Pill */}
@@ -318,21 +412,22 @@ function RedditPostMockup({
           <div className="flex items-start gap-2.5">
             <div className="flex flex-col items-center">
               <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E3EDF5] text-[11px] font-bold text-[#0E6BB5]">
-                FW
+                {commentInitials}
               </div>
               <div className="mt-1.5 h-9 w-[2px] rounded-full bg-[#E5EBEE]" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
-                <span className="font-bold text-[#0F1A1C]">u/FairfieldWrench</span>
-                <span className="rounded bg-[#E8F5E9] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#1B5E20]">
-                  CT S-2 Tech
-                </span>
-                <span className="text-[#576F76]">• 1h ago</span>
+                <span className="font-bold text-[#0F1A1C]">{commentAuthor}</span>
+                {commentHandle && (
+                  <span className="rounded bg-[#E8F5E9] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#1B5E20]">
+                    {commentHandle}
+                  </span>
+                )}
+                <span className="text-[#576F76]">• {commentTimestamp}</span>
               </div>
               <p className="mt-1 text-[13px] leading-[1.48] text-[#1C282B]">
-                Can vouch for MVP — see their clean vans around Trumbull &amp; Fairfield all the
-                time. Solid rep in the supply houses.
+                {commentText}
               </p>
               <div className="mt-1.5 flex items-center gap-3 text-[11.5px] font-semibold text-[#576F76]">
                 <span className="inline-flex items-center gap-1 text-[#0F1A1C]">
@@ -356,25 +451,63 @@ function FacebookPostMockup({
   draft,
   companyLogoWide,
   companyLogoSquare,
+  groupNameOverride,
+  postedAtOverride,
+  interactionsOverride,
+  commentsCountOverride,
+  topCommentOverride,
+  compact = false,
 }: {
   draft: PlatformDraft;
   companyLogoWide: string;
   companyLogoSquare: string;
+  groupNameOverride?: string;
+  postedAtOverride?: string;
+  interactionsOverride?: number;
+  commentsCountOverride?: number;
+  topCommentOverride?: TopCommentOverride;
+  compact?: boolean;
 }) {
   const selectedGroup =
     draft.groups.find((g) => g.selected && g.id === 'fb-shelton-community') ||
     draft.groups.find((g) => g.selected) ||
     draft.groups[0];
-  const groupName = selectedGroup?.name || 'Shelton, CT Community Group';
-  const membersText =
+  const groupName = groupNameOverride || selectedGroup?.name || 'Shelton, CT Community Group';
+  const defaultMembers =
     selectedGroup?.id === 'fb-shelton-community'
       ? '24.6K members'
       : selectedGroup?.members || '24.6K members';
+  const membersText = groupNameOverride
+    ? formatGroupMembersLabel(groupNameOverride, defaultMembers)
+    : defaultMembers;
+  const postedAt = postedAtOverride
+    ? postedAtOverride.replace(/\s*ago$/i, '').trim()
+    : '2h';
+  const reactionsCount = interactionsOverride ?? 47;
+  const commentsCount = commentsCountOverride ?? 19;
+  const sharesCount =
+    interactionsOverride !== undefined
+      ? Math.max(4, Math.round(interactionsOverride * 0.14))
+      : 11;
   const payRange = extractPaySnippet(draft);
   const roleTitle = extractRoleTitle(draft);
 
+  const commentInitials = topCommentOverride
+    ? getAuthorInitials(topCommentOverride.author)
+    : 'LR';
+  const commentAuthor = topCommentOverride?.author || 'Lisa Russo-Keller';
+  const commentTimestamp = topCommentOverride?.timestamp
+    ? topCommentOverride.timestamp.replace(/\s*ago$/i, '').trim()
+    : '42m';
+
   return (
-    <div className="overflow-hidden rounded-xl border border-[#DADDE1] bg-white font-sans text-[#050505] shadow-[0_8px_28px_rgba(15,23,42,0.08)]">
+    <div
+      className={`overflow-hidden rounded-xl border border-[#DADDE1] bg-white font-sans text-[#050505] ${
+        compact
+          ? 'shadow-[0_2px_12px_rgba(15,23,42,0.06)]'
+          : 'shadow-[0_8px_28px_rgba(15,23,42,0.08)]'
+      }`}
+    >
       {/* Authentic Facebook Group Header Bar */}
       <div className="flex items-center justify-between gap-3 border-b border-[#E4E6EB] bg-white px-4 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -430,7 +563,7 @@ function FacebookPostMockup({
               </span>
             </div>
             <div className="mt-0.5 flex items-center gap-1 text-[12px] text-[#65676B]">
-              <span>2h</span>
+              <span>{postedAt}</span>
               <span>·</span>
               <Globe className="h-3 w-3" />
               <span>Trumbull, CT</span>
@@ -457,11 +590,15 @@ function FacebookPostMockup({
           <div className="w-1/2 bg-[#DC1B16]" />
         </div>
 
-        <div className="px-6 py-5 text-center">
+        <div className={compact ? 'px-5 py-4 text-center' : 'px-6 py-5 text-center'}>
           <img
             src={companyLogoWide}
             alt="MVP Plumbing & Heating official logo"
-            className="mx-auto h-16 w-auto object-contain sm:h-[76px]"
+            className={
+              compact
+                ? 'mx-auto h-12 w-auto object-contain sm:h-14'
+                : 'mx-auto h-16 w-auto object-contain sm:h-[76px]'
+            }
           />
 
           <div className="mt-3.5 inline-flex items-center gap-1.5 rounded-full bg-[#DC1B16] px-3.5 py-1 text-[11.5px] font-bold tracking-[0.06em] text-white uppercase">
@@ -500,11 +637,13 @@ function FacebookPostMockup({
               ❤
             </span>
           </div>
-          <span className="tabular-nums">47</span>
+          <span className="tabular-nums">{reactionsCount}</span>
         </div>
         <div className="flex items-center gap-3 text-[12.5px]">
-          <span>19 Comments</span>
-          <span>11 Shares</span>
+          <span>
+            {commentsCount} {commentsCount === 1 ? 'Comment' : 'Comments'}
+          </span>
+          <span>{sharesCount} Shares</span>
         </div>
       </div>
 
@@ -528,17 +667,23 @@ function FacebookPostMockup({
       <div className="px-4 py-3.5">
         <div className="flex items-start gap-2.5">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#6366F1] text-[11.5px] font-bold text-white">
-            LR
+            {commentInitials}
           </div>
           <div className="min-w-0 flex-1">
             <div className="relative inline-block max-w-full rounded-2xl bg-[#F0F2F5] px-3.5 py-2">
               <div className="text-[12.5px] font-semibold text-[#050505]">
-                Lisa Russo-Keller
+                {commentAuthor}
               </div>
               <p className="mt-0.5 text-[13.5px] leading-[1.4] text-[#050505]">
-                Tagging my brother{' '}
-                <span className="font-semibold text-[#1877F2]">@Mike Russo</span>!! Right down
-                Route 8 in Trumbull — family owned!
+                {topCommentOverride ? (
+                  renderTextWithMentions(topCommentOverride.text)
+                ) : (
+                  <>
+                    Tagging my brother{' '}
+                    <span className="font-semibold text-[#1877F2]">@Mike Russo</span>!! Right down
+                    Route 8 in Trumbull — family owned!
+                  </>
+                )}
               </p>
               <span className="absolute -right-2 -bottom-2 flex items-center gap-0.5 rounded-full bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-[#65676B] shadow-sm ring-1 ring-black/5">
                 <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#1877F2] text-white">
@@ -548,7 +693,7 @@ function FacebookPostMockup({
               </span>
             </div>
             <div className="mt-1.5 flex items-center gap-3 pl-3 text-[11.5px] font-semibold text-[#65676B]">
-              <span className="font-normal">42m</span>
+              <span className="font-normal">{commentTimestamp}</span>
               <span>Like</span>
               <span>Reply</span>
             </div>
@@ -565,11 +710,20 @@ function FacebookPostMockup({
 function IndeedPostMockup({
   draft,
   companyLogoSquare,
+  groupNameOverride,
+  postedAtOverride,
+  compact = false,
 }: {
   draft: PlatformDraft;
   companyLogoSquare: string;
+  groupNameOverride?: string;
+  postedAtOverride?: string;
+  compact?: boolean;
 }) {
   const payRange = extractPaySnippet(draft).replace('/hr', ' an hour');
+  const feedPillLabel = groupNameOverride
+    ? groupNameOverride.replace(/^Indeed\s*·\s*/i, '')
+    : 'Jobs in Trumbull, CT 06611';
 
   const benefits = [
     '401(k) matching',
@@ -601,9 +755,19 @@ function IndeedPostMockup({
         ];
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[#D4D2D0] bg-white font-sans text-[#2D2D2D] shadow-[0_8px_28px_rgba(15,23,42,0.08)]">
+    <div
+      className={`overflow-hidden rounded-xl border border-[#D4D2D0] bg-white font-sans text-[#2D2D2D] ${
+        compact
+          ? 'shadow-[0_2px_12px_rgba(15,23,42,0.06)]'
+          : 'shadow-[0_8px_28px_rgba(15,23,42,0.08)]'
+      }`}
+    >
       {/* Authentic Indeed Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E2E0] bg-white px-5 py-3">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E2E0] bg-white ${
+          compact ? 'px-4 py-2.5' : 'px-5 py-3'
+        }`}
+      >
         <div className="flex items-center gap-5">
           {/* Classic Indeed Blue Wordmark */}
           <div className="relative flex items-baseline">
@@ -642,12 +806,12 @@ function IndeedPostMockup({
 
         <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4D2D0] bg-[#F8F7F6] px-3 py-1 text-[12px] font-medium text-[#4B4B4B]">
           <MapPin className="h-3.5 w-3.5 text-[#2557A7]" />
-          <span>Jobs in Trumbull, CT 06611</span>
+          <span>{feedPillLabel}</span>
         </div>
       </div>
 
       {/* Job Header Card */}
-      <div className="border-b border-[#E4E2E0] p-5">
+      <div className={`border-b border-[#E4E2E0] ${compact ? 'p-4' : 'p-5'}`}>
         <div className="flex items-start gap-3.5">
           {/* Exact MVP Square Company Logo */}
           <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#E4E2E0] bg-white p-1.5 shadow-sm">
@@ -673,6 +837,16 @@ function IndeedPostMockup({
               </span>
               <span className="text-[#767676]">·</span>
               <span className="text-[#4B4B4B]">Trumbull, CT 06611</span>
+              {postedAtOverride && (
+                <>
+                  <span className="text-[#767676]">·</span>
+                  <span className="text-[#6F6F6F]">
+                    {/^posted\s/i.test(postedAtOverride)
+                      ? postedAtOverride
+                      : `Posted ${postedAtOverride}`}
+                  </span>
+                </>
+              )}
             </div>
 
             {/* Indeed Key Fact Badges */}
@@ -709,7 +883,7 @@ function IndeedPostMockup({
       {/* Structured Indeed Body Sections */}
       <div className="divide-y divide-[#E4E2E0]">
         {/* Pay & Benefits */}
-        <div className="px-5 py-4">
+        <div className={compact ? 'px-4 py-3.5' : 'px-5 py-4'}>
           <h4 className="text-[15px] font-bold text-[#2D2D2D]">Pay &amp; Benefits</h4>
           <p className="mt-0.5 text-[12px] text-[#767676]">
             Pulled from the full job description
@@ -728,7 +902,7 @@ function IndeedPostMockup({
         </div>
 
         {/* Job Details & Full Description */}
-        <div className="px-5 py-4">
+        <div className={compact ? 'px-4 py-3.5' : 'px-5 py-4'}>
           <h4 className="mb-3 text-[15px] font-bold text-[#2D2D2D]">
             Full job description
           </h4>
@@ -741,7 +915,7 @@ function IndeedPostMockup({
         </div>
 
         {/* Application Questions Box */}
-        <div className="bg-[#FAF9F8] px-5 py-4">
+        <div className={`bg-[#FAF9F8] ${compact ? 'px-4 py-3.5' : 'px-5 py-4'}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-[14px] font-bold text-[#2D2D2D]">
               Application Questions
@@ -779,16 +953,46 @@ function LinkedInPostMockup({
   draft,
   companyLogoWide,
   companyLogoSquare,
+  groupNameOverride,
+  postedAtOverride,
+  interactionsOverride,
+  commentsCountOverride,
+  topCommentOverride,
+  compact = false,
 }: {
   draft: PlatformDraft;
   companyLogoWide: string;
   companyLogoSquare: string;
+  groupNameOverride?: string;
+  postedAtOverride?: string;
+  interactionsOverride?: number;
+  commentsCountOverride?: number;
+  topCommentOverride?: TopCommentOverride;
+  compact?: boolean;
 }) {
   const roleTitle = extractRoleTitle(draft);
   const payRange = extractPaySnippet(draft);
+  const feedContextLabel = groupNameOverride
+    ? groupNameOverride.replace(/^LinkedIn\s*·\s*/i, '')
+    : 'MVP Plumbing & Heating · Trumbull, CT';
+  const postedAt = postedAtOverride
+    ? postedAtOverride.replace(/\s*ago$/i, '').trim()
+    : '3h';
+  const reactionsCount = interactionsOverride ?? 53;
+  const commentsCount = commentsCountOverride ?? 8;
+  const repostsCount =
+    interactionsOverride !== undefined
+      ? Math.max(2, Math.round(interactionsOverride * 0.11))
+      : 6;
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[#E0DFDC] bg-white font-sans text-[#191919] shadow-[0_8px_28px_rgba(15,23,42,0.08)]">
+    <div
+      className={`overflow-hidden rounded-xl border border-[#E0DFDC] bg-white font-sans text-[#191919] ${
+        compact
+          ? 'shadow-[0_2px_12px_rgba(15,23,42,0.06)]'
+          : 'shadow-[0_8px_28px_rgba(15,23,42,0.08)]'
+      }`}
+    >
       {/* Authentic LinkedIn Top Accent Bar */}
       <div className="flex items-center justify-between border-b border-[#EBEBEB] bg-white px-4 py-2.5">
         <div className="flex items-center gap-2.5">
@@ -814,12 +1018,16 @@ function LinkedInPostMockup({
 
         <div className="flex items-center gap-2 rounded-md bg-[#EDF3F8] px-3 py-1 text-[12px] text-[#5E6D77]">
           <Search className="h-3.5 w-3.5" />
-          <span>MVP Plumbing &amp; Heating · Trumbull, CT</span>
+          <span>{feedContextLabel}</span>
         </div>
       </div>
 
       {/* Author Row */}
-      <div className="flex items-start justify-between gap-3 px-5 pt-4">
+      <div
+        className={`flex items-start justify-between gap-3 ${
+          compact ? 'px-4 pt-3.5' : 'px-5 pt-4'
+        }`}
+      >
         <div className="flex items-start gap-3">
           <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full border border-[#DCE1E8] bg-white p-1">
             <img
@@ -839,7 +1047,7 @@ function LinkedInPostMockup({
               Owner at MVP Plumbing &amp; Heating, LLC · 4th-Gen Craftsmanship (Trumbull, CT)
             </p>
             <div className="mt-0.5 flex items-center gap-1 text-[12px] text-[#666666]">
-              <span>3h</span>
+              <span>{postedAt}</span>
               <span>·</span>
               <Globe className="h-3 w-3" />
             </div>
@@ -852,7 +1060,7 @@ function LinkedInPostMockup({
       </div>
 
       {/* Founder Post Copy */}
-      <div className="px-5 pt-3.5 pb-4">
+      <div className={compact ? 'px-4 pt-3 pb-3.5' : 'px-5 pt-3.5 pb-4'}>
         <FormattedBody
           text={draft.body}
           paragraphClassName="text-[14px] leading-[1.52] text-[#191919] space-y-1"
@@ -867,7 +1075,11 @@ function LinkedInPostMockup({
       </div>
 
       {/* Attached LinkedIn Hiring Card */}
-      <div className="mx-5 overflow-hidden rounded-xl border border-[#DCE1E8] bg-white">
+      <div
+        className={`${
+          compact ? 'mx-4' : 'mx-5'
+        } overflow-hidden rounded-xl border border-[#DCE1E8] bg-white`}
+      >
         <div className="flex h-1 w-full">
           <div className="w-1/2 bg-[#0E6BB5]" />
           <div className="w-1/2 bg-[#DC1B16]" />
@@ -899,7 +1111,11 @@ function LinkedInPostMockup({
       </div>
 
       {/* LinkedIn Reaction Summary Row */}
-      <div className="flex items-center justify-between px-5 py-2.5 text-[12px] text-[#666666]">
+      <div
+        className={`flex items-center justify-between py-2.5 text-[12px] text-[#666666] ${
+          compact ? 'px-4' : 'px-5'
+        }`}
+      >
         <div className="flex items-center gap-1.5">
           <div className="flex -space-x-1">
             <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#378FE9] text-[10px] text-white ring-2 ring-white">
@@ -912,12 +1128,14 @@ function LinkedInPostMockup({
               💡
             </span>
           </div>
-          <span className="tabular-nums font-medium">53</span>
+          <span className="tabular-nums font-medium">{reactionsCount}</span>
         </div>
         <div className="flex items-center gap-2">
-          <span>8 comments</span>
+          <span>
+            {commentsCount} {commentsCount === 1 ? 'comment' : 'comments'}
+          </span>
           <span>•</span>
-          <span>6 reposts</span>
+          <span>{repostsCount} reposts</span>
         </div>
       </div>
 
@@ -940,6 +1158,48 @@ function LinkedInPostMockup({
           <span>Send</span>
         </div>
       </div>
+
+      {/* Optional Real Top Comment when rendered inside Activity */}
+      {topCommentOverride && (
+        <div
+          className={`border-t border-[#EBEBEB] py-3.5 ${
+            compact ? 'px-4' : 'px-5'
+          }`}
+        >
+          <div className="flex items-start gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0A66C2]/12 text-[11.5px] font-bold text-[#0A66C2]">
+              {getAuthorInitials(topCommentOverride.author)}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="rounded-lg rounded-tl-none bg-[#F2F2F2] px-3.5 py-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-[13px] font-semibold text-[#191919]">
+                      {topCommentOverride.author}
+                    </div>
+                    {topCommentOverride.handle && (
+                      <div className="truncate text-[11.5px] text-[#666666]">
+                        {topCommentOverride.handle}
+                      </div>
+                    )}
+                  </div>
+                  <span className="shrink-0 text-[11.5px] text-[#666666]">
+                    {topCommentOverride.timestamp || '1d'}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[13px] leading-[1.45] text-[#191919]">
+                  {topCommentOverride.text}
+                </p>
+              </div>
+              <div className="mt-1 flex items-center gap-3 pl-2 text-[11.5px] font-semibold text-[#666666]">
+                <span>Like</span>
+                <span>•</span>
+                <span>Reply</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -950,14 +1210,31 @@ function LinkedInPostMockup({
 function LocalCraigslistPostMockup({
   draft,
   companyLogoWide,
+  groupNameOverride,
+  postedAtOverride,
+  compact = false,
 }: {
   draft: PlatformDraft;
   companyLogoWide: string;
+  groupNameOverride?: string;
+  postedAtOverride?: string;
+  compact?: boolean;
 }) {
   const payRange = extractPaySnippet(draft);
+  const postedLabel = postedAtOverride
+    ? /^posted\s/i.test(postedAtOverride)
+      ? postedAtOverride
+      : `posted ${postedAtOverride}`
+    : 'posted 2 hours ago';
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[#CCCCCC] bg-white font-sans text-[#222222] shadow-[0_8px_28px_rgba(15,23,42,0.08)]">
+    <div
+      className={`overflow-hidden rounded-xl border border-[#CCCCCC] bg-white font-sans text-[#222222] ${
+        compact
+          ? 'shadow-[0_2px_12px_rgba(15,23,42,0.06)]'
+          : 'shadow-[0_8px_28px_rgba(15,23,42,0.08)]'
+      }`}
+    >
       {/* Authentic Craigslist Header Bar */}
       <div className="flex flex-wrap items-center gap-1.5 border-b border-[#CCCCCC] bg-[#F4F4F4] px-4 py-2.5 text-[13px]">
         {/* Classic CL Circle Badge */}
@@ -974,12 +1251,12 @@ function LocalCraigslistPostMockup({
         </span>
         <span className="text-[#888888]">&gt;</span>
         <span className="rounded border border-[#D4D4D4] bg-white px-2 py-0.5 text-[12.5px] font-medium text-[#551A8B]">
-          skilled trades / artisan
+          {groupNameOverride || 'skilled trades / artisan'}
         </span>
       </div>
 
       {/* Main Listing Content */}
-      <div className="p-5">
+      <div className={compact ? 'p-4' : 'p-5'}>
         {/* Reply Button + Favorite + Meta Row */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E5E5] pb-3.5">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -993,7 +1270,7 @@ function LocalCraigslistPostMockup({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#666666]">
-            <span>posted 2 hours ago</span>
+            <span>{postedLabel}</span>
             <span>·</span>
             <span className="font-medium text-[#222222]">
               Trumbull, CT (383 Unity Rd)
@@ -1091,29 +1368,74 @@ export function PlatformPostMockup({
   draft,
   companyLogoWide = './mvp-logo-wide.webp',
   companyLogoSquare = './mvp-logo.png',
+  groupNameOverride,
+  postedAtOverride,
+  interactionsOverride,
+  commentsCountOverride,
+  topCommentOverride,
+  compact = false,
 }: PlatformPostMockupProps) {
   switch (draft.platform) {
     case 'reddit':
-      return <RedditPostMockup draft={draft} companyLogoWide={companyLogoWide} />;
+      return (
+        <RedditPostMockup
+          draft={draft}
+          companyLogoWide={companyLogoWide}
+          groupNameOverride={groupNameOverride}
+          postedAtOverride={postedAtOverride}
+          interactionsOverride={interactionsOverride}
+          commentsCountOverride={commentsCountOverride}
+          topCommentOverride={topCommentOverride}
+          compact={compact}
+        />
+      );
     case 'facebook':
       return (
         <FacebookPostMockup
           draft={draft}
           companyLogoWide={companyLogoWide}
           companyLogoSquare={companyLogoSquare}
+          groupNameOverride={groupNameOverride}
+          postedAtOverride={postedAtOverride}
+          interactionsOverride={interactionsOverride}
+          commentsCountOverride={commentsCountOverride}
+          topCommentOverride={topCommentOverride}
+          compact={compact}
         />
       );
     case 'indeed':
-      return <IndeedPostMockup draft={draft} companyLogoSquare={companyLogoSquare} />;
+      return (
+        <IndeedPostMockup
+          draft={draft}
+          companyLogoSquare={companyLogoSquare}
+          groupNameOverride={groupNameOverride}
+          postedAtOverride={postedAtOverride}
+          compact={compact}
+        />
+      );
     case 'linkedin':
       return (
         <LinkedInPostMockup
           draft={draft}
           companyLogoWide={companyLogoWide}
           companyLogoSquare={companyLogoSquare}
+          groupNameOverride={groupNameOverride}
+          postedAtOverride={postedAtOverride}
+          interactionsOverride={interactionsOverride}
+          commentsCountOverride={commentsCountOverride}
+          topCommentOverride={topCommentOverride}
+          compact={compact}
         />
       );
     case 'local':
-      return <LocalCraigslistPostMockup draft={draft} companyLogoWide={companyLogoWide} />;
+      return (
+        <LocalCraigslistPostMockup
+          draft={draft}
+          companyLogoWide={companyLogoWide}
+          groupNameOverride={groupNameOverride}
+          postedAtOverride={postedAtOverride}
+          compact={compact}
+        />
+      );
   }
 }

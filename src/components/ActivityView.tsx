@@ -4,9 +4,27 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Eye,
+  EyeOff,
+  LayoutGrid,
+  MapPin,
+  MessageSquare,
   Plus,
 } from 'lucide-react';
-import { ActivityPost, PlatformKey, PostComment } from '../types';
+import {
+  ActivityPost,
+  PlatformDraft,
+  PlatformKey,
+  PostComment,
+} from '../types';
+import { JOB_PRESETS } from '../data/mvpData';
+import { generatePlatformDrafts, parseLinkedInPost } from '../utils/copyGenerator';
+import {
+  MessagePlatform,
+  PLATFORM_META,
+  PlatformIcon,
+} from './PlatformIcon';
+import { PlatformPostMockup, TopCommentOverride } from './PlatformPostMockup';
 
 export interface ActivityViewProps {
   posts: ActivityPost[];
@@ -16,13 +34,18 @@ export interface ActivityViewProps {
 
 type PlatformFilter = 'all' | PlatformKey;
 
-const PLATFORM_SHORT_LABEL: Record<PlatformKey, string> = {
+const PLATFORM_TO_META_KEY: Partial<Record<PlatformKey, MessagePlatform>> = {
   reddit: 'Reddit',
   facebook: 'Facebook',
   indeed: 'Indeed',
   linkedin: 'LinkedIn',
-  local: 'CT Local',
 };
+
+function extractShortPostedAt(postedAt: string): string {
+  const firstSegment = postedAt.split('·')[0]?.trim() || postedAt;
+  const cleaned = firstSegment.replace(/^posted\s+/i, '').trim();
+  return cleaned || 'Just now';
+}
 
 function generateAiReplyDraft(post: ActivityPost, comment: PostComment): string {
   const firstName = comment.author.startsWith('u/')
@@ -42,14 +65,57 @@ function generateAiReplyDraft(post: ActivityPost, comment: PostComment): string 
   return `Thanks for reaching out ${firstName}! Matt Villegas here at MVP Plumbing & Heating (383 Unity Rd, Trumbull). Happy to share exact pay & schedule details for our ${post.jobTitle} role — text (203) 443-6685 anytime.`;
 }
 
+function renderPlatformBadgeIcon(platform: PlatformKey, size: number) {
+  const metaKey = PLATFORM_TO_META_KEY[platform];
+  if (metaKey) {
+    return <PlatformIcon channel={metaKey} size={size} />;
+  }
+  return (
+    <span
+      style={{ width: size, height: size }}
+      className="inline-flex shrink-0 items-center justify-center rounded-md bg-[#0E6BB5] text-white"
+      aria-label="CT Local"
+    >
+      <MapPin className="h-3.5 w-3.5" />
+    </span>
+  );
+}
+
 export function ActivityView({
   posts,
   onReplyComment,
   onNavigateStudio,
 }: ActivityViewProps) {
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>('all');
-  const [expandedPostIds, setExpandedPostIds] = useState<Record<string, boolean>>({});
+  const [openPostIds, setOpenPostIds] = useState<Record<string, boolean>>(() =>
+    posts[0] ? { [posts[0].id]: true } : {}
+  );
+  const [openCommentIds, setOpenCommentIds] = useState<Record<string, boolean>>({});
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+
+  // Precompute authentic native drafts for each Job Preset once
+  const draftsByJobId = useMemo(() => {
+    const map: Record<string, PlatformDraft[]> = {};
+    JOB_PRESETS.forEach((preset) => {
+      const parsed = parseLinkedInPost(preset.linkedInRawText);
+      map[preset.id] = generatePlatformDrafts(preset.linkedInRawText, parsed);
+    });
+    return map;
+  }, []);
+
+  const getDraftForPost = (post: ActivityPost): PlatformDraft => {
+    const knownDrafts = draftsByJobId[post.jobId];
+    if (knownDrafts) {
+      return knownDrafts.find((d) => d.platform === post.platform) || knownDrafts[0];
+    }
+    const fallbackDrafts = draftsByJobId[JOB_PRESETS[0].id];
+    const base =
+      fallbackDrafts.find((d) => d.platform === post.platform) || fallbackDrafts[0];
+    if (post.snippet) {
+      return { ...base, headline: post.snippet };
+    }
+    return base;
+  };
 
   const metrics = useMemo(() => {
     const totalPosts = posts.length;
@@ -61,6 +127,14 @@ export function ActivityView({
     const totalQualified = posts.reduce((sum, p) => sum + p.qualifiedCount, 0);
 
     return { avgEngagement, totalViews, totalQualified };
+  }, [posts]);
+
+  const countsByPlatform = useMemo(() => {
+    const counts: Record<string, number> = { all: posts.length };
+    posts.forEach((p) => {
+      counts[p.platform] = (counts[p.platform] ?? 0) + 1;
+    });
+    return counts;
   }, [posts]);
 
   const filteredPosts = useMemo(() => {
@@ -82,8 +156,12 @@ export function ActivityView({
     return base;
   }, [posts]);
 
+  const togglePostPreview = (postId: string) => {
+    setOpenPostIds((prev) => ({ ...prev, [postId]: !prev[postId] }));
+  };
+
   const toggleComments = (postId: string) => {
-    setExpandedPostIds((prev) => ({ ...prev, [postId]: !prev[postId] }));
+    setOpenCommentIds((prev) => ({ ...prev, [postId]: !prev[postId] }));
   };
 
   const handleDraftReply = (post: ActivityPost, comment: PostComment) => {
@@ -102,7 +180,7 @@ export function ActivityView({
 
   return (
     <div className="space-y-5">
-      {/* ONE clean 3-stat horizontal bar */}
+      {/* Ultra-clean 3-stat horizontal summary bar */}
       <div className="bg-white border border-[#EBEBEB] rounded-xl grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#F1F5F9]">
         <div className="px-6 py-5">
           <div className="text-[24px] font-semibold tracking-tight text-slate-900 tabular-nums">
@@ -127,23 +205,83 @@ export function ActivityView({
         </div>
       </div>
 
-      {/* Simple 1-row filter tabs + subtle + New Post link */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EBEBEB]">
-        <div className="flex items-center gap-6 overflow-x-auto">
+      {/* Platform Filter Tabs with Real Full-Color Platform Icons + New Post button */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Filter published posts by platform"
+          className="flex flex-wrap items-center gap-2"
+        >
           {filterTabs.map((tab) => {
             const active = platformFilter === tab.id;
+            const count = countsByPlatform[tab.id] ?? 0;
+
+            if (tab.id === 'all') {
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setPlatformFilter('all')}
+                  className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-[13px] transition-all ${
+                    active
+                      ? 'border-[#0E6BB5] bg-[#EFF6FF] text-[#0E6BB5] font-semibold shadow-xs'
+                      : 'border-[#EBEBEB] bg-white text-slate-700 hover:bg-slate-50 font-medium'
+                  }`}
+                >
+                  <LayoutGrid className="h-4 w-4 shrink-0" />
+                  <span>{tab.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[11px] tabular-nums leading-none ${
+                      active
+                        ? 'bg-[#0E6BB5]/15 text-[#0E6BB5]'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            }
+
+            const metaKey = PLATFORM_TO_META_KEY[tab.id];
+            const meta = metaKey ? PLATFORM_META[metaKey] : null;
+
             return (
               <button
                 key={tab.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setPlatformFilter(tab.id)}
-                className={`pb-3 text-[13.5px] whitespace-nowrap transition-colors border-b-2 -mb-px ${
+                style={
+                  active && meta
+                    ? {
+                        borderColor: meta.color,
+                        backgroundColor: meta.bgSoft,
+                      }
+                    : undefined
+                }
+                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-[13px] transition-all ${
                   active
-                    ? 'border-[#0E6BB5] text-[#0E6BB5] font-medium'
-                    : 'border-transparent text-slate-500 hover:text-slate-900'
+                    ? meta
+                      ? 'text-slate-900 font-semibold shadow-xs'
+                      : 'border-[#0E6BB5] bg-[#EFF6FF] text-[#0E6BB5] font-semibold shadow-xs'
+                    : 'border-[#EBEBEB] bg-white text-slate-700 hover:bg-slate-50 font-medium'
                 }`}
               >
-                {tab.label}
+                {renderPlatformBadgeIcon(tab.id, 18)}
+                <span>{tab.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[11px] tabular-nums leading-none ${
+                    active
+                      ? 'bg-white/90 text-slate-800 font-semibold'
+                      : 'bg-slate-100 text-slate-500'
+                  }`}
+                >
+                  {count}
+                </span>
               </button>
             );
           })}
@@ -152,50 +290,71 @@ export function ActivityView({
         <button
           type="button"
           onClick={onNavigateStudio}
-          className="pb-3 inline-flex items-center gap-1 text-[13px] font-medium text-[#0E6BB5] hover:text-[#09528D] transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#EBEBEB] bg-white px-3.5 py-2 text-[13px] font-medium text-[#0E6BB5] hover:border-[#0E6BB5]/40 hover:bg-[#EFF6FF]/60 transition-colors"
         >
           <Plus className="h-3.5 w-3.5" />
           New Post
         </button>
       </div>
 
-      {/* Clean white list of live posts */}
-      <div className="bg-white border border-[#EBEBEB] rounded-xl overflow-hidden divide-y divide-[#F1F5F9]">
-        {filteredPosts.length === 0 ? (
-          <div className="p-10 text-center text-[13.5px] text-slate-500">
-            No live posts on this channel yet.
-          </div>
-        ) : (
-          filteredPosts.map((post) => {
-            const isExpanded = !!expandedPostIds[post.id];
+      {/* Published Posts List — Pure white cards with hairline borders */}
+      {filteredPosts.length === 0 ? (
+        <div className="bg-white border border-[#EBEBEB] rounded-xl p-10 text-center text-[13.5px] text-slate-500">
+          No live posts on this channel yet.
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {filteredPosts.map((post) => {
+            const isPostVisible = !!openPostIds[post.id];
+            const isCommentsOpen = !!openCommentIds[post.id];
             const unansweredCount = post.comments.filter((c) => !c.replied).length;
+            const shortTime = extractShortPostedAt(post.postedAt);
+            const draft = getDraftForPost(post);
+            const topComment: TopCommentOverride | undefined = post.comments[0]
+              ? {
+                  author: post.comments[0].author,
+                  handle: post.comments[0].handle,
+                  text: post.comments[0].text,
+                  timestamp: post.comments[0].timestamp,
+                }
+              : undefined;
 
             return (
-              <div key={post.id}>
-                <div className="px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-[#FAFAFA]/70 transition-colors">
-                  {/* Left: Group link + Platform label */}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <a
-                        href={post.groupUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[14px] font-semibold text-slate-900 hover:text-[#0E6BB5] transition-colors"
-                      >
-                        {post.groupName}
-                        <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
-                      </a>
-                      <span className="text-[12px] text-slate-400">
-                        {PLATFORM_SHORT_LABEL[post.platform]}
-                      </span>
+              <article
+                key={post.id}
+                className="bg-white border border-[#EBEBEB] rounded-xl overflow-hidden"
+              >
+                {/* Clean Post Card Header Row */}
+                <div className="px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  {/* Left: Platform Icon + Group Name + Job Role + Timestamp */}
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <div className="mt-0.5 shrink-0">
+                      {renderPlatformBadgeIcon(post.platform, 28)}
                     </div>
-                    <p className="mt-0.5 text-[12.5px] text-slate-500 truncate">
-                      {post.jobTitle}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <a
+                          href={post.groupUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[14.5px] font-semibold text-slate-900 hover:text-[#0E6BB5] transition-colors"
+                        >
+                          <span className="truncate">{post.groupName}</span>
+                          <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                        </a>
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-slate-500">
+                        <span className="truncate">{post.jobTitle}</span>
+                        <span className="text-slate-300">·</span>
+                        <span className="whitespace-nowrap text-slate-400">
+                          {shortTime}
+                        </span>
+                      </div>
+                    </div>
                   </div>
 
-                  {/* Right: Engagement Rating, Views, Interactions, Comments toggle */}
-                  <div className="flex flex-wrap items-center gap-5 text-[13px] tabular-nums shrink-0">
+                  {/* Right: Engagement Rating, Views, Interactions, Qualified */}
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] tabular-nums shrink-0 pl-10 lg:pl-0">
                     <span
                       className={`font-semibold ${
                         post.engagementRating >= 9.0
@@ -206,46 +365,107 @@ export function ActivityView({
                       {post.engagementRating.toFixed(1)} / 10
                     </span>
 
-                    <span className="text-slate-600">
+                    <span className="text-slate-500">
                       <span className="font-medium text-slate-900">
                         {post.views.toLocaleString()}
                       </span>{' '}
                       views
                     </span>
 
-                    <span className="text-slate-600">
+                    <span className="text-slate-500">
                       <span className="font-medium text-slate-900">
                         {post.interactions}
                       </span>{' '}
                       interactions
                     </span>
 
+                    <span className="text-slate-500">
+                      <span className="font-medium text-slate-900">
+                        {post.qualifiedCount}
+                      </span>{' '}
+                      qualified
+                    </span>
+                  </div>
+                </div>
+
+                {/* Clean Action Strip: View Actual Post / Hide Post + Comments (N) */}
+                <div className="px-5 py-2.5 border-t border-[#F1F5F9] bg-[#FCFCFD] flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => togglePostPreview(post.id)}
+                      aria-expanded={isPostVisible}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12.5px] font-medium transition-colors ${
+                        isPostVisible
+                          ? 'border-[#0E6BB5]/30 bg-[#EFF6FF] text-[#0E6BB5]'
+                          : 'border-[#EBEBEB] bg-white text-slate-700 hover:border-slate-300 hover:text-slate-900'
+                      }`}
+                    >
+                      {isPostVisible ? (
+                        <>
+                          <EyeOff className="h-3.5 w-3.5" />
+                          <span>Hide Post</span>
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>View Actual Post</span>
+                        </>
+                      )}
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => toggleComments(post.id)}
-                      className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-700 hover:text-[#0E6BB5] transition-colors"
+                      aria-expanded={isCommentsOpen}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12.5px] font-medium transition-colors ${
+                        isCommentsOpen
+                          ? 'border-slate-300 bg-slate-100/80 text-slate-900'
+                          : 'border-[#EBEBEB] bg-white text-slate-700 hover:border-slate-300 hover:text-slate-900'
+                      }`}
                     >
+                      <MessageSquare className="h-3.5 w-3.5 text-slate-400" />
+                      <span>Comments ({post.commentsCount})</span>
                       {unansweredCount > 0 && (
                         <span
                           aria-label={`${unansweredCount} unanswered`}
                           className="h-1.5 w-1.5 rounded-full bg-[#DC1B16]"
                         />
                       )}
-                      <span>
-                        {post.commentsCount}{' '}
-                        {post.commentsCount === 1 ? 'comment' : 'comments'}
-                      </span>
-                      {isExpanded ? (
+                      {isCommentsOpen ? (
                         <ChevronUp className="h-3.5 w-3.5 text-slate-400" />
                       ) : (
                         <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
                       )}
                     </button>
                   </div>
+
+                  {unansweredCount > 0 && (
+                    <span className="text-[12px] font-medium text-[#DC1B16]">
+                      {unansweredCount} {unansweredCount === 1 ? 'comment needs' : 'comments need'} reply
+                    </span>
+                  )}
                 </div>
 
-                {/* Expanded clean comment rows */}
-                {isExpanded && (
+                {/* Actual Published Post Showcase (Full Native Platform UI) */}
+                {isPostVisible && (
+                  <div className="border-t border-[#F1F5F9] bg-[#F8FAFC] px-4 py-5 sm:px-6">
+                    <div className="mx-auto max-w-[740px]">
+                      <PlatformPostMockup
+                        draft={draft}
+                        groupNameOverride={post.groupName}
+                        postedAtOverride={shortTime}
+                        interactionsOverride={post.interactions}
+                        commentsCountOverride={post.commentsCount}
+                        topCommentOverride={topComment}
+                        compact
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Expandable Inline Comments & Reply Drawer */}
+                {isCommentsOpen && (
                   <div className="bg-[#FAFAFA] border-t border-[#F1F5F9] px-5 py-4 space-y-4">
                     {post.comments.length === 0 ? (
                       <p className="text-[12.5px] text-slate-500">
@@ -253,16 +473,21 @@ export function ActivityView({
                       </p>
                     ) : (
                       post.comments.map((comment) => {
-                        const draft = replyDrafts[comment.id] ?? '';
+                        const commentDraft = replyDrafts[comment.id] ?? '';
                         return (
                           <div
                             key={comment.id}
                             className="space-y-2 pb-4 last:pb-0 border-b last:border-b-0 border-[#EBEBEB]/80"
                           >
-                            <div className="flex items-center gap-2 text-[12px]">
+                            <div className="flex flex-wrap items-center gap-2 text-[12px]">
                               <span className="font-medium text-slate-900">
                                 {comment.author}
                               </span>
+                              {comment.handle && (
+                                <span className="text-slate-400">
+                                  · {comment.handle}
+                                </span>
+                              )}
                               <span className="text-slate-400">· {comment.timestamp}</span>
                             </div>
 
@@ -288,7 +513,7 @@ export function ActivityView({
                               >
                                 <input
                                   type="text"
-                                  value={draft}
+                                  value={commentDraft}
                                   onChange={(e) =>
                                     setReplyDrafts((prev) => ({
                                       ...prev,
@@ -308,7 +533,7 @@ export function ActivityView({
                                   </button>
                                   <button
                                     type="submit"
-                                    disabled={!draft.trim()}
+                                    disabled={!commentDraft.trim()}
                                     className="rounded-lg bg-[#0E6BB5] px-3 py-1.5 text-[12.5px] font-medium text-white hover:bg-[#09528D] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                                   >
                                     Reply
@@ -322,11 +547,11 @@ export function ActivityView({
                     )}
                   </div>
                 )}
-              </div>
+              </article>
             );
-          })
-        )}
-      </div>
+          })}
+        </div>
+      )}
     </div>
   );
 }

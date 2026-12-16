@@ -2,6 +2,8 @@ import React from 'react';
 import {
   Activity,
   CheckSquare,
+  LayoutGrid,
+  Lightbulb,
   MessageSquare,
   Sparkles,
   Users,
@@ -21,6 +23,9 @@ export interface SidebarProps {
   };
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  demoMode?: boolean;
+  onToggleDemoMode?: () => void;
+  onOpenLightBulb?: () => void;
 }
 
 interface NavItem {
@@ -31,6 +36,11 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
+  {
+    id: 'pulse',
+    label: 'Dashboard',
+    icon: LayoutGrid,
+  },
   {
     id: 'studio',
     label: 'Post Jobs',
@@ -68,6 +78,9 @@ export function Sidebar({
   badges,
   mobileOpen,
   onCloseMobile,
+  demoMode = true,
+  onToggleDemoMode,
+  onOpenLightBulb,
 }: SidebarProps) {
   const handleSelect = (tab: TabId) => {
     onSelectTab(tab);
@@ -75,31 +88,38 @@ export function Sidebar({
   };
 
   const sidebarContent = (
-    <aside className="flex h-full w-[216px] flex-col border-r border-[#EBEBEB] bg-white">
+    <aside className="flex h-full w-[236px] flex-col bg-[#F4F4F4] px-4 py-5">
       {/* Brand Header */}
-      <div className="flex items-start justify-between px-5 pb-4 pt-5">
-        <div className="min-w-0">
-          <img
-            src="./mvp-logo-wide.webp"
-            alt={MVP_COMPANY.name}
-            className="h-8 w-auto max-w-[162px] object-contain object-left"
-          />
-          <p className="mt-1.5 text-[11px] font-medium text-slate-400">
-            Trumbull, CT
+      <div className="mb-6 flex items-start justify-between gap-2 px-1">
+        <button
+          type="button"
+          onClick={() => handleSelect('pulse')}
+          className="group min-w-0 text-left focus:outline-none"
+        >
+          <div className="inline-flex items-center rounded-2xl bg-white px-3 py-2 shadow-[0_2px_10px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.04] transition-shadow group-hover:shadow-[0_4px_14px_rgba(15,23,42,0.07)]">
+            <img
+              src="./mvp-logo-wide.webp"
+              alt={MVP_COMPANY.name}
+              className="h-9 w-auto max-w-[164px] object-contain object-left"
+            />
+          </div>
+          <p className="mt-2 pl-1 text-[11.5px] font-medium tracking-tight text-[#6F767E]">
+            Trumbull, CT · 4th Gen
           </p>
-        </div>
+        </button>
+
         <button
           type="button"
           onClick={onCloseMobile}
           aria-label="Close navigation menu"
-          className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 lg:hidden"
+          className="mt-1 inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#6F767E] shadow-sm hover:text-[#111111] lg:hidden"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      {/* Primary Navigation (5 clean single-line items) */}
-      <nav className="flex-1 space-y-1 px-3 py-2" aria-label="Main navigation">
+      {/* Primary Navigation — 6 Ultra-Clean Bento Pill Items */}
+      <nav className="flex-1 space-y-1.5" aria-label="Main navigation">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -110,18 +130,18 @@ export function Sidebar({
               key={item.id}
               type="button"
               onClick={() => handleSelect(item.id)}
-              className={`group flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[13.5px] transition-colors ${
+              className={`group flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-left text-[14px] transition-all duration-150 ${
                 isActive
-                  ? 'bg-[#EFF6FF] font-semibold text-[#0E6BB5]'
-                  : 'font-medium text-slate-600 hover:bg-[#FAFAFA] hover:text-[#0F172A]'
+                  ? 'bg-white font-semibold text-[#111111] shadow-[0_2px_10px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.03]'
+                  : 'font-medium text-[#6F767E] hover:bg-white/60 hover:text-[#111111]'
               }`}
             >
-              <span className="flex min-w-0 items-center gap-2.5">
+              <span className="flex min-w-0 items-center gap-3">
                 <Icon
-                  className={`h-4 w-4 shrink-0 transition-colors ${
+                  className={`h-[18px] w-[18px] shrink-0 transition-colors ${
                     isActive
-                      ? 'text-[#0E6BB5]'
-                      : 'text-slate-400 group-hover:text-slate-600'
+                      ? 'text-[#111111]'
+                      : 'text-[#8C939B] group-hover:text-[#111111]'
                   }`}
                 />
                 <span className="truncate">{item.label}</span>
@@ -129,10 +149,10 @@ export function Sidebar({
 
               {badgeValue > 0 && (
                 <span
-                  className={`ml-2 inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-medium tabular-nums ${
+                  className={`ml-2 inline-flex min-w-[22px] items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums transition-colors ${
                     isActive
-                      ? 'bg-[#0E6BB5]/10 text-[#0E6BB5]'
-                      : 'bg-slate-100 text-slate-500'
+                      ? 'bg-[#F4F4F4] text-[#111111]'
+                      : 'bg-[#E9EAEB] text-[#6F767E] group-hover:bg-white group-hover:text-[#111111]'
                   }`}
                 >
                   {badgeValue}
@@ -143,15 +163,61 @@ export function Sidebar({
         })}
       </nav>
 
-      {/* Minimal 1-Line Owner Footer */}
-      <div className="border-t border-[#EBEBEB] px-4 py-3.5">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-[11px] font-semibold text-white">
-            MV
+      {/* Bottom Floating Utility Icons + Matt Villegas Owner Mini Row */}
+      <div className="mt-6 space-y-3 pt-2">
+        <div className="flex items-center gap-2 px-1">
+          {onOpenLightBulb && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenLightBulb();
+                onCloseMobile();
+              }}
+              title="Open Screen Guide"
+              aria-label="Open Screen Guide"
+              className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#EBEBEB] bg-white text-[#111111] shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition-all hover:scale-[1.03] hover:border-[#DCDCDC]"
+            >
+              <Lightbulb className="h-4 w-4 text-amber-500" />
+              <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-amber-400" />
+            </button>
+          )}
+
+          {onToggleDemoMode && (
+            <button
+              type="button"
+              onClick={onToggleDemoMode}
+              title={demoMode ? 'Demo Mode active' : 'Demo Mode paused'}
+              className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full border border-[#EBEBEB] bg-white px-3 text-[12px] font-medium text-[#111111] shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition-all hover:border-[#DCDCDC]"
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  demoMode
+                    ? 'animate-live-dot bg-emerald-500 shadow-[0_0_8px_rgba(34,197,94,0.65)]'
+                    : 'bg-[#C4C8CE]'
+                }`}
+              />
+              <span className="truncate text-[#6F767E]">
+                {demoMode ? 'Demo live' : 'Demo off'}
+              </span>
+            </button>
+          )}
+        </div>
+
+        {/* Owner Mini Card */}
+        <div className="flex items-center gap-2.5 rounded-2xl bg-white/80 px-3 py-2.5 ring-1 ring-black/[0.04]">
+          <img
+            src="./assets/avatar-matt.jpg"
+            alt={MVP_COMPANY.owner}
+            className="h-9 w-9 shrink-0 rounded-full object-cover ring-2 ring-white shadow-sm"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-semibold leading-tight text-[#111111]">
+              {MVP_COMPANY.owner}
+            </p>
+            <p className="truncate text-[11px] font-medium text-[#6F767E]">
+              Owner · 383 Unity Rd
+            </p>
           </div>
-          <span className="truncate text-[13px] font-medium text-[#0F172A]">
-            {MVP_COMPANY.owner}
-          </span>
         </div>
       </div>
     </aside>
@@ -159,7 +225,7 @@ export function Sidebar({
 
   return (
     <>
-      {/* Desktop Fixed Rail */}
+      {/* Desktop Fixed Borderless Alabaster Rail */}
       <div className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex">
         {sidebarContent}
       </div>
@@ -168,11 +234,13 @@ export function Sidebar({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-slate-900/30"
+            className="fixed inset-0 bg-black/25 backdrop-blur-[1px]"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <div className="relative z-10 flex h-full">{sidebarContent}</div>
+          <div className="relative z-10 flex h-full shadow-2xl">
+            {sidebarContent}
+          </div>
         </div>
       )}
     </>

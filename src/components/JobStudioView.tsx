@@ -31,6 +31,8 @@ export interface JobStudioViewProps {
   activePresetId: string;
   onSelectPreset: (presetId: string) => void;
   automationTrigger: number;
+  pendingAutomationRun?: boolean;
+  onConsumeAutomationRun?: () => void;
   onAutomationStateChange: (running: boolean) => void;
   onPublishDrafts: (newPosts: ActivityPost[]) => void;
   onNavigateActivity: () => void;
@@ -152,6 +154,8 @@ export function JobStudioView({
   activePresetId,
   onSelectPreset,
   automationTrigger,
+  pendingAutomationRun = false,
+  onConsumeAutomationRun,
   onAutomationStateChange,
   onPublishDrafts,
   onNavigateActivity,
@@ -314,7 +318,26 @@ export function JobStudioView({
     [activePresetId, clearScheduledTimers, onAutomationStateChange]
   );
 
-  // React to top header "Run Demo" trigger
+  // React to pending automation runs triggered from Dashboard or Top Header
+  useEffect(() => {
+    if (pendingAutomationRun) {
+      onConsumeAutomationRun?.();
+      lastTriggerRef.current = automationTrigger;
+      lastPresetRef.current = activePresetId;
+      const preset =
+        JOB_PRESETS.find((p) => p.id === activePresetId) || JOB_PRESETS[0];
+      setRawLinkedInText(preset.linkedInRawText);
+      runAutomationPipeline(preset.linkedInRawText);
+    }
+  }, [
+    pendingAutomationRun,
+    onConsumeAutomationRun,
+    automationTrigger,
+    activePresetId,
+    runAutomationPipeline,
+  ]);
+
+  // React to top header "Run Demo" trigger when already mounted
   useEffect(() => {
     if (automationTrigger !== lastTriggerRef.current) {
       lastTriggerRef.current = automationTrigger;
@@ -498,33 +521,55 @@ export function JobStudioView({
     : `Found ${licenseSummary} + ${parsedJob.payRange} · Matched ${totalSelectedGroups} real CT groups · Ready to post`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Compact Notion Editorial Header Strip */}
+      <section className="overflow-hidden rounded-[24px] border border-[#EFEFEF] bg-white px-6 py-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="min-w-0 space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F6F6F6] px-3 py-1 text-[11.5px] font-medium text-[#6F767E]">
+              <Sparkles className="h-3 w-3 text-[#111111]" />
+              <span>One Paste · Five CT Trade Channels</span>
+            </span>
+            <h2 className="text-[20px] font-bold tracking-tight text-[#111111]">
+              Turn one LinkedIn job ad into native local CT posts
+            </h2>
+            <p className="max-w-[580px] text-[13px] leading-relaxed text-[#6F767E]">
+              Paste your job post once—5 AI agents extract CT licenses, map real
+              Trumbull &amp; Shelton groups, and tailor exact platform copy.
+            </p>
+          </div>
+          <img
+            src="./assets/notion-hiring-crew.jpg"
+            alt="MVP local trade hiring studio illustration"
+            className="hidden h-24 w-36 shrink-0 object-contain mix-blend-multiply md:block"
+          />
+        </div>
+      </section>
+
       {/* STEP 1: Paste LinkedIn Job Post */}
-      <section className="rounded-xl border border-[#EBEBEB] bg-white p-6">
+      <section className="rounded-[24px] border border-[#EFEFEF] bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[15px] font-semibold text-[#0F172A]">
+          <h2 className="text-[16px] font-semibold tracking-tight text-[#111111]">
             1. Paste a LinkedIn job post
           </h2>
 
-          <div className="flex items-center gap-2 text-[12.5px]">
-            <span className="text-slate-400">Try sample:</span>
-            {JOB_PRESETS.map((preset, idx) => {
+          <div className="flex flex-wrap items-center gap-1.5 text-[12.5px]">
+            <span className="mr-1 text-[#6F767E]">Try sample:</span>
+            {JOB_PRESETS.map((preset) => {
               const isSelected = activePresetId === preset.id;
               return (
-                <Fragment key={preset.id}>
-                  {idx > 0 && <span className="text-slate-300">·</span>}
-                  <button
-                    type="button"
-                    onClick={() => onSelectPreset(preset.id)}
-                    className={`transition-colors ${
-                      isSelected
-                        ? 'font-semibold text-[#0E6BB5]'
-                        : 'font-medium text-slate-500 hover:text-[#0F172A]'
-                    }`}
-                  >
-                    {SAMPLE_LABELS[preset.id] || preset.title}
-                  </button>
-                </Fragment>
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => onSelectPreset(preset.id)}
+                  className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-all ${
+                    isSelected
+                      ? 'bg-[#1A1D1F] text-white shadow-sm'
+                      : 'border border-[#E5E7EB] bg-white text-[#6F767E] hover:border-[#D0D4D9] hover:text-[#111111]'
+                  }`}
+                >
+                  {SAMPLE_LABELS[preset.id] || preset.title}
+                </button>
               );
             })}
           </div>
@@ -544,12 +589,12 @@ export function JobStudioView({
           }}
           onChange={(e) => setRawLinkedInText(e.target.value)}
           placeholder="Paste a LinkedIn job post here — or pick a sample above to run the AI agents."
-          className="w-full rounded-lg border border-[#EBEBEB] bg-[#FAFAFA] px-4 py-3 text-[13.5px] leading-relaxed text-[#0F172A] placeholder:text-slate-400 transition-colors focus:border-[#0E6BB5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0E6BB5]/10"
+          className="w-full rounded-[18px] border border-[#EBEBEB] bg-[#F8F8F8] px-4 py-3.5 text-[13.5px] leading-relaxed text-[#111111] placeholder:text-[#8C939B] transition-colors focus:border-[#1A1D1F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-black/5"
         />
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 text-[12.5px] text-slate-400">
-            <MapPin className="h-3.5 w-3.5 text-slate-400" />
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#F6F6F6] px-3.5 py-1.5 text-[12.5px] font-medium text-[#6F767E]">
+            <MapPin className="h-3.5 w-3.5 text-[#6F767E]" />
             <span>Trumbull, CT · 25 mi radius</span>
           </div>
 
@@ -557,7 +602,7 @@ export function JobStudioView({
             type="button"
             onClick={() => runAutomationPipeline(rawLinkedInText)}
             disabled={isRunning}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#0E6BB5] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#09528D] disabled:cursor-wait disabled:opacity-75"
+            className="inline-flex items-center gap-2 rounded-full bg-[#1A1D1F] px-5 py-2.5 text-[13.5px] font-medium text-white shadow-sm transition-all hover:bg-black active:scale-[0.98] disabled:cursor-wait disabled:opacity-75"
           >
             {isRunning ? (
               <>
@@ -575,16 +620,16 @@ export function JobStudioView({
       </section>
 
       {/* STEP 2: Clean Visual Backend Agent Stepper */}
-      <section className="rounded-xl border border-[#EBEBEB] bg-white p-6">
+      <section className="rounded-[24px] border border-[#EFEFEF] bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[14px] font-semibold text-[#0F172A]">
+          <h2 className="text-[16px] font-semibold tracking-tight text-[#111111]">
             2. AI Agent Progress
           </h2>
 
           <button
             type="button"
             onClick={() => setShowTrace((prev) => !prev)}
-            className="inline-flex items-center gap-1 text-[12px] font-medium text-slate-400 transition-colors hover:text-slate-700"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#EBEBEB] bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#6F767E] transition-colors hover:border-[#D5D8DC] hover:text-[#111111]"
           >
             <span>{showTrace ? 'Hide agent trace' : 'Show agent trace'}</span>
             {showTrace ? (
@@ -607,29 +652,29 @@ export function JobStudioView({
                 <Fragment key={step.id}>
                   <div className="flex shrink-0 items-center gap-2">
                     <span
-                      className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold transition-all duration-300 ${
+                      className={`flex h-7 w-7 items-center justify-center rounded-full text-[11.5px] font-semibold transition-all duration-300 ${
                         isDone
-                          ? 'bg-emerald-500 text-white'
+                          ? 'bg-[#22C55E] text-white shadow-[0_4px_12px_rgba(34,197,94,0.28)]'
                           : isActive
-                            ? 'border-2 border-[#0E6BB5] bg-[#EFF6FF] text-[#0E6BB5]'
-                            : 'border border-[#EBEBEB] bg-[#FAFAFA] text-slate-400'
+                            ? 'border-2 border-[#1A1D1F] bg-[#F4F4F4] text-[#111111]'
+                            : 'border border-[#EBEBEB] bg-[#F8F8F8] text-[#8C939B]'
                       }`}
                     >
                       {isDone ? (
                         <Check className="h-3.5 w-3.5" />
                       ) : isActive ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
                         step.step
                       )}
                     </span>
                     <span
-                      className={`text-[12.5px] whitespace-nowrap transition-colors ${
+                      className={`whitespace-nowrap text-[13px] transition-colors ${
                         isActive
-                          ? 'font-semibold text-[#0E6BB5]'
+                          ? 'font-semibold text-[#111111]'
                           : isDone
-                            ? 'font-medium text-[#0F172A]'
-                            : 'font-medium text-slate-400'
+                            ? 'font-semibold text-[#111111]'
+                            : 'font-medium text-[#8C939B]'
                       }`}
                     >
                       {step.step}. {step.label}
@@ -637,10 +682,10 @@ export function JobStudioView({
                   </div>
 
                   {!isLast && (
-                    <div className="mx-3 h-[1.5px] flex-1 bg-[#EBEBEB]">
+                    <div className="mx-3 h-[2px] flex-1 overflow-hidden rounded-full bg-[#EFEFEF]">
                       <div
-                        className={`h-full transition-all duration-300 ${
-                          isDone ? 'w-full bg-emerald-500' : 'w-0 bg-emerald-500'
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          isDone ? 'w-full bg-[#22C55E]' : 'w-0 bg-[#22C55E]'
                         }`}
                       />
                     </div>
@@ -652,27 +697,32 @@ export function JobStudioView({
         </div>
 
         {/* Clean 1-Line Live Status Readout */}
-        <div className="mt-5 flex items-center gap-2 border-t border-[#F3F4F6] pt-4 text-[13px] text-slate-600">
+        <div className="mt-5 flex items-center gap-2.5 rounded-2xl bg-[#F6F6F6] px-4 py-3 text-[13px] text-[#4B5563]">
           <span
-            className={`h-2 w-2 shrink-0 rounded-full ${
-              isRunning ? 'animate-live-dot bg-[#0E6BB5]' : 'bg-emerald-500'
+            className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+              isRunning ? 'animate-live-dot bg-[#1A1D1F]' : 'bg-[#22C55E]'
             }`}
           />
-          <span className="truncate">{liveStatusLine}</span>
+          <span className="truncate font-medium text-[#111111]">
+            {liveStatusLine}
+          </span>
         </div>
 
         {/* Optional Collapsed-by-Default Agent Trace */}
         {showTrace && (
-          <div className="mt-4 space-y-1.5 rounded-lg border border-[#EBEBEB] bg-[#FAFAFA] p-4 font-mono text-[11.5px] text-slate-600">
+          <div className="mt-4 space-y-1.5 rounded-[18px] border border-[#EBEBEB] bg-[#F8F8F8] p-4 font-mono text-[11.5px] text-[#4B5563]">
             {traceLog.map((entry) => (
-              <div key={entry.id} className="flex items-start gap-2.5 leading-relaxed">
-                <span className="shrink-0 tabular-nums text-slate-400">
+              <div
+                key={entry.id}
+                className="flex items-start gap-2.5 leading-relaxed"
+              >
+                <span className="shrink-0 tabular-nums text-[#8C939B]">
                   {entry.time}
                 </span>
-                <span className="shrink-0 font-medium text-[#0E6BB5]">
+                <span className="shrink-0 font-semibold text-[#0E6BB5]">
                   {entry.agent}
                 </span>
-                <span className="text-slate-600">{entry.message}</span>
+                <span className="text-[#4B5563]">{entry.message}</span>
               </div>
             ))}
           </div>
@@ -681,9 +731,9 @@ export function JobStudioView({
 
       {/* Published Confirmation Notice */}
       {publishedBanner && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-5 py-3.5">
-          <div className="flex items-center gap-2.5 text-[13px] text-emerald-950">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-emerald-200 bg-[#ECFDF3] px-5 py-4">
+          <div className="flex items-center gap-2.5 text-[13.5px] text-emerald-950">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#15803D]" />
             <span>
               Posted to{' '}
               <span className="font-semibold">
@@ -695,7 +745,7 @@ export function JobStudioView({
           <button
             type="button"
             onClick={onNavigateActivity}
-            className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-emerald-800 hover:underline"
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-[12.5px] font-semibold text-[#15803D] shadow-sm transition-colors hover:bg-emerald-50"
           >
             <span>View in Activity</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -704,19 +754,19 @@ export function JobStudioView({
       )}
 
       {/* STEP 3: Platform-Organized Posts (One Platform at a Time) */}
-      <section className="rounded-xl border border-[#EBEBEB] bg-white">
-        {/* Clean Header + Underline Tab Bar */}
-        <div className="border-b border-[#EBEBEB] px-6 pt-6">
+      <section className="rounded-[24px] border border-[#EFEFEF] bg-white shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
+        {/* Clean Header + Bento Pill Platform Tabs */}
+        <div className="border-b border-[#F2F2F2] px-6 pb-4 pt-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[15px] font-semibold text-[#0F172A]">
+            <h2 className="text-[16px] font-semibold tracking-tight text-[#111111]">
               3. Review &amp; post by platform
             </h2>
-            <span className="text-[12.5px] tabular-nums text-slate-400">
+            <span className="rounded-full bg-[#F6F6F6] px-3 py-1 text-[12px] font-medium tabular-nums text-[#6F767E]">
               {totalSelectedGroups} CT groups selected
             </span>
           </div>
 
-          <div className="-mb-px flex items-center gap-6 overflow-x-auto">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {PLATFORM_TABS.map((tab) => {
               const isSelected = activePlatform === tab.id;
               const draftForTab = drafts.find((d) => d.platform === tab.id);
@@ -729,16 +779,18 @@ export function JobStudioView({
                   key={tab.id}
                   type="button"
                   onClick={() => setActivePlatform(tab.id)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 pb-3 text-[13.5px] transition-colors ${
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium transition-all ${
                     isSelected
-                      ? 'border-[#0E6BB5] font-semibold text-[#0E6BB5]'
-                      : 'border-transparent font-medium text-slate-500 hover:text-[#0F172A]'
+                      ? 'bg-[#1A1D1F] text-white shadow-sm'
+                      : 'bg-[#F6F6F6] text-[#6F767E] hover:bg-[#ECECEC] hover:text-[#111111]'
                   }`}
                 >
                   <span>{tab.label}</span>
                   <span
-                    className={`text-[11.5px] tabular-nums ${
-                      isSelected ? 'text-[#0E6BB5]/75' : 'text-slate-400'
+                    className={`inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+                      isSelected
+                        ? 'bg-white/15 text-white'
+                        : 'bg-white text-[#6F767E]'
                     }`}
                   >
                     {count}
@@ -754,22 +806,22 @@ export function JobStudioView({
           <div className="grid grid-cols-1 gap-8 p-6 lg:grid-cols-12">
             {/* Left (7 cols): Platform Preview / Edit Text Toggle, Actions, 2-Line Why */}
             <div className="space-y-5 lg:col-span-7">
-              {/* Clean 2-Option Segmented Switch */}
+              {/* Clean 2-Option Segmented Pill Switch */}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div
                   role="tablist"
                   aria-label="Post view mode"
-                  className="inline-flex rounded-lg border border-[#EBEBEB] bg-[#F5F6F8] p-0.5"
+                  className="inline-flex rounded-full bg-[#F4F4F4] p-1"
                 >
                   <button
                     type="button"
                     role="tab"
                     aria-selected={postViewMode === 'preview'}
                     onClick={() => setPostViewMode('preview')}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12.5px] font-medium transition-all ${
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-all ${
                       postViewMode === 'preview'
-                        ? 'bg-white text-[#0F172A] shadow-sm'
-                        : 'text-slate-500 hover:text-[#0F172A]'
+                        ? 'bg-white text-[#111111] shadow-sm'
+                        : 'text-[#6F767E] hover:text-[#111111]'
                     }`}
                   >
                     <Eye className="h-3.5 w-3.5" />
@@ -780,10 +832,10 @@ export function JobStudioView({
                     role="tab"
                     aria-selected={postViewMode === 'edit'}
                     onClick={() => setPostViewMode('edit')}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12.5px] font-medium transition-all ${
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-all ${
                       postViewMode === 'edit'
-                        ? 'bg-white text-[#0F172A] shadow-sm'
-                        : 'text-slate-500 hover:text-[#0F172A]'
+                        ? 'bg-white text-[#111111] shadow-sm'
+                        : 'text-[#6F767E] hover:text-[#111111]'
                     }`}
                   >
                     <Pencil className="h-3.5 w-3.5" />
@@ -791,7 +843,7 @@ export function JobStudioView({
                   </button>
                 </div>
 
-                <span className="text-[12px] text-slate-400">
+                <span className="text-[12px] text-[#8C939B]">
                   {postViewMode === 'preview'
                     ? 'Exact native UI · MVP branded'
                     : 'Edits sync live to preview'}
@@ -799,7 +851,7 @@ export function JobStudioView({
               </div>
 
               {postViewMode === 'preview' ? (
-                <div className="rounded-xl border border-[#EBEBEB] bg-[#F3F4F6] p-3 sm:p-4">
+                <div className="rounded-[20px] border border-[#EFEFEF] bg-[#F6F6F6] p-3 sm:p-4">
                   <PlatformPostMockup draft={activeDraft} />
                 </div>
               ) : (
@@ -807,7 +859,7 @@ export function JobStudioView({
                   <div>
                     <label
                       htmlFor={`headline-${activeDraft.platform}`}
-                      className="mb-1.5 block text-[12px] font-medium text-slate-500"
+                      className="mb-1.5 block text-[12px] font-medium text-[#6F767E]"
                     >
                       Headline
                     </label>
@@ -822,14 +874,14 @@ export function JobStudioView({
                           e.target.value
                         )
                       }
-                      className="w-full rounded-lg border border-[#EBEBEB] bg-white px-3.5 py-2.5 text-[14px] font-medium text-[#0F172A] transition-colors focus:border-[#0E6BB5] focus:outline-none focus:ring-2 focus:ring-[#0E6BB5]/10"
+                      className="w-full rounded-2xl border border-[#EBEBEB] bg-white px-4 py-2.5 text-[14px] font-medium text-[#111111] transition-colors focus:border-[#1A1D1F] focus:outline-none focus:ring-2 focus:ring-black/5"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor={`body-${activeDraft.platform}`}
-                      className="mb-1.5 block text-[12px] font-medium text-slate-500"
+                      className="mb-1.5 block text-[12px] font-medium text-[#6F767E]"
                     >
                       Ready-to-post body
                     </label>
@@ -844,7 +896,7 @@ export function JobStudioView({
                           e.target.value
                         )
                       }
-                      className="w-full rounded-lg border border-[#EBEBEB] bg-white px-3.5 py-3 text-[13.5px] leading-relaxed text-[#0F172A] transition-colors focus:border-[#0E6BB5] focus:outline-none focus:ring-2 focus:ring-[#0E6BB5]/10"
+                      className="w-full rounded-2xl border border-[#EBEBEB] bg-white px-4 py-3 text-[13.5px] leading-relaxed text-[#111111] transition-colors focus:border-[#1A1D1F] focus:outline-none focus:ring-2 focus:ring-black/5"
                     />
                   </div>
                 </div>
@@ -854,16 +906,16 @@ export function JobStudioView({
                 <button
                   type="button"
                   onClick={() => handleCopyPost(activeDraft)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#EBEBEB] bg-white px-4 py-2 text-[13px] font-medium text-[#0F172A] transition-colors hover:border-slate-300 hover:bg-[#FAFAFA]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-4 py-2.5 text-[13px] font-medium text-[#111111] transition-colors hover:border-[#D0D4D9] hover:bg-[#FAFAFA]"
                 >
                   {copiedPlatform === activeDraft.platform ? (
                     <>
-                      <ClipboardCheck className="h-3.5 w-3.5 text-emerald-600" />
-                      <span className="text-emerald-700">Copied</span>
+                      <ClipboardCheck className="h-3.5 w-3.5 text-[#15803D]" />
+                      <span className="text-[#15803D]">Copied</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5 text-slate-400" />
+                      <Copy className="h-3.5 w-3.5 text-[#6F767E]" />
                       <span>Copy Post</span>
                     </>
                   )}
@@ -872,9 +924,9 @@ export function JobStudioView({
                 <a
                   href={`./previews/${activeDraft.platform}-post.png`}
                   download={`${activeDraft.platform}-post.png`}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#EBEBEB] bg-white px-4 py-2 text-[13px] font-medium text-[#0F172A] transition-colors hover:border-slate-300 hover:bg-[#FAFAFA]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-4 py-2.5 text-[13px] font-medium text-[#111111] transition-colors hover:border-[#D0D4D9] hover:bg-[#FAFAFA]"
                 >
-                  <Download className="h-3.5 w-3.5 text-slate-400" />
+                  <Download className="h-3.5 w-3.5 text-[#6F767E]" />
                   <span>Download Image</span>
                 </a>
 
@@ -882,7 +934,7 @@ export function JobStudioView({
                   type="button"
                   onClick={handlePublishSelected}
                   disabled={totalSelectedGroups === 0 || isPublishing}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E6BB5] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#09528D] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#1A1D1F] px-5 py-2.5 text-[13px] font-medium text-white shadow-sm transition-all hover:bg-black active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isPublishing ? (
                     <>
@@ -899,11 +951,11 @@ export function JobStudioView({
               </div>
 
               {/* Concise 2-Line Callout */}
-              <div className="rounded-lg border border-[#EBEBEB] bg-[#FAFAFA] px-4 py-3">
-                <div className="text-[12px] font-semibold text-[#0F172A]">
+              <div className="rounded-2xl bg-[#F6F6F6] px-4 py-3.5">
+                <div className="text-[12.5px] font-semibold text-[#111111]">
                   Why this works on {activeDraft.platformLabel}
                 </div>
-                <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-slate-500">
+                <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-[#6F767E]">
                   {activeDraft.algorithmWhy}
                 </p>
               </div>
@@ -912,7 +964,7 @@ export function JobStudioView({
             {/* Right (5 cols): Clean Verified CT Communities List */}
             <div className="lg:col-span-5">
               <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-[13px] font-semibold text-[#0F172A]">
+                <h3 className="text-[14px] font-semibold text-[#111111]">
                   Verified CT communities
                 </h3>
                 <div className="flex items-center gap-2 text-[12px]">
@@ -921,11 +973,11 @@ export function JobStudioView({
                     onClick={() =>
                       handleToggleAllGroupsForPlatform(activeDraft.platform, true)
                     }
-                    className="font-medium text-[#0E6BB5] hover:underline"
+                    className="font-semibold text-[#111111] hover:underline"
                   >
                     All
                   </button>
-                  <span className="text-slate-300">·</span>
+                  <span className="text-[#D4D6D9]">·</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -934,18 +986,18 @@ export function JobStudioView({
                         false
                       )
                     }
-                    className="font-medium text-slate-400 hover:text-slate-600"
+                    className="font-medium text-[#6F767E] hover:text-[#111111]"
                   >
                     None
                   </button>
                 </div>
               </div>
 
-              <div className="divide-y divide-[#F3F4F6] rounded-xl border border-[#EBEBEB] bg-white">
+              <div className="divide-y divide-[#F2F2F2] overflow-hidden rounded-[20px] border border-[#EFEFEF] bg-white">
                 {activeDraft.groups.map((group) => (
                   <label
                     key={group.id}
-                    className="flex cursor-pointer items-start gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAFAFA]"
+                    className="flex cursor-pointer items-start gap-3 px-4 py-3.5 transition-colors hover:bg-[#F8F8F8]"
                   >
                     <input
                       type="checkbox"
@@ -954,7 +1006,7 @@ export function JobStudioView({
                         handleToggleGroup(activeDraft.platform, group.id)
                       }
                       aria-label={`Select ${group.name}`}
-                      className="mt-0.5 h-4 w-4 cursor-pointer rounded border-slate-300 text-[#0E6BB5] focus:ring-[#0E6BB5]"
+                      className="mt-0.5 h-4 w-4 cursor-pointer rounded border-[#D0D4D9] accent-[#1A1D1F] focus:ring-[#1A1D1F]"
                     />
                     <div className="min-w-0 flex-1">
                       <a
@@ -962,12 +1014,12 @@ export function JobStudioView({
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[#0F172A] hover:text-[#0E6BB5] hover:underline"
+                        className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[#111111] hover:underline"
                       >
                         <span className="truncate">{group.name}</span>
-                        <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" />
+                        <ExternalLink className="h-3 w-3 shrink-0 text-[#8C939B]" />
                       </a>
-                      <p className="mt-0.5 text-[12px] text-slate-500">
+                      <p className="mt-0.5 text-[12px] text-[#6F767E]">
                         {group.members} · {group.distanceFromTrumbull}
                       </p>
                     </div>

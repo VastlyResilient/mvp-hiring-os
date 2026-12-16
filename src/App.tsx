@@ -21,6 +21,7 @@ import { generatePlatformDrafts, parseLinkedInPost } from './utils/copyGenerator
 import { Sidebar } from './components/Sidebar';
 import { DemoModeBar } from './components/DemoModeBar';
 import { LightBulbModal } from './components/LightBulbModal';
+import { DashboardHomeView } from './components/DashboardHomeView';
 import { JobStudioView } from './components/JobStudioView';
 import { CandidatesView } from './components/CandidatesView';
 import { MessagesView } from './components/MessagesView';
@@ -64,12 +65,12 @@ interface ToastNotice {
 }
 
 const TAB_TITLES: Record<TabId, string> = {
+  pulse: 'Dashboard',
   studio: 'Post Jobs',
   candidates: 'Candidates',
   messages: 'Messages',
   activity: 'Activity',
   tasks: 'Tasks',
-  pulse: 'Post Jobs',
 };
 
 export function App() {
@@ -89,7 +90,7 @@ export function App() {
 }
 
 function MainApp() {
-  const [activeTab, setActiveTab] = useState<TabId>('studio');
+  const [activeTab, setActiveTab] = useState<TabId>('pulse');
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [lightBulbOpen, setLightBulbOpen] = useState<boolean>(false);
 
@@ -97,6 +98,7 @@ function MainApp() {
   const [demoMode, setDemoMode] = useState<boolean>(true);
   const [activePresetId, setActivePresetId] = useState<string>(JOB_PRESETS[0].id);
   const [automationTrigger, setAutomationTrigger] = useState<number>(0);
+  const [pendingAutomationRun, setPendingAutomationRun] = useState<boolean>(false);
   const [isAutomating, setIsAutomating] = useState<boolean>(false);
 
   // Core shared application state across screens
@@ -142,10 +144,31 @@ function MainApp() {
     };
   }, [candidates, conversations, posts, tasks]);
 
-  // Run Demo action in top bar
+  // Run Demo action in top bar (activates Demo Mode + navigates to Post Jobs + animates 5 agents)
   const handleWatchLiveAutomation = useCallback(() => {
+    setDemoMode(true);
     setActiveTab('studio');
+    setPendingAutomationRun(true);
     setAutomationTrigger((n) => n + 1);
+  }, []);
+
+  // Dashboard / preset launch handler
+  const handleSelectPresetAndRun = useCallback((presetId: string) => {
+    setDemoMode(true);
+    setActivePresetId(presetId);
+    setActiveTab('studio');
+    setPendingAutomationRun(true);
+    setAutomationTrigger((n) => n + 1);
+  }, []);
+
+  const handleConsumeAutomationRun = useCallback(() => {
+    setPendingAutomationRun(false);
+  }, []);
+
+  // Select candidate from Dashboard or top search bar
+  const handleSelectCandidateFromShell = useCallback((candidateId: string) => {
+    setSelectedCandidateId(candidateId);
+    setActiveTab('candidates');
   }, []);
 
   // Job Studio publish -> pushes live posts into Activity
@@ -402,42 +425,46 @@ function MainApp() {
   // Contextual "Try it now" inside LightBulbModal
   const handleLightBulbQuickAction = useCallback(
     (tab: TabId) => {
-      const resolvedTab: TabId = tab === 'pulse' ? 'studio' : tab;
-      setActiveTab(resolvedTab);
-      if (resolvedTab === 'studio') {
-        setAutomationTrigger((n) => n + 1);
-      } else if (resolvedTab === 'candidates') {
+      if (tab === 'pulse' || tab === 'studio') {
+        handleWatchLiveAutomation();
+      } else if (tab === 'candidates') {
         setSelectedCandidateId(candidates[0]?.id || INITIAL_CANDIDATES[0].id);
-      } else if (resolvedTab === 'messages') {
+        setActiveTab('candidates');
+      } else if (tab === 'messages') {
         const unread =
           conversations.find((c) => c.unreadCount > 0) || conversations[0];
         if (unread) {
           setActiveThreadId(unread.id);
         }
+        setActiveTab('messages');
+      } else {
+        setActiveTab(tab);
       }
     },
-    [candidates, conversations]
+    [candidates, conversations, handleWatchLiveAutomation]
   );
 
-  const currentTab: TabId = activeTab === 'pulse' ? 'studio' : activeTab;
-  const currentGuide = LIGHTBULB_GUIDES[currentTab];
+  const currentGuide = LIGHTBULB_GUIDES[activeTab];
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] text-[#0F172A]">
-      {/* Slim 216px Pure White Sidebar Rail */}
+    <div className="min-h-screen bg-[#F4F4F4] text-[#111111]">
+      {/* Borderless 236px Alabaster Bento Sidebar Rail */}
       <Sidebar
-        activeTab={currentTab}
+        activeTab={activeTab}
         onSelectTab={setActiveTab}
         badges={badges}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
+        demoMode={demoMode}
+        onToggleDemoMode={() => setDemoMode((prev) => !prev)}
+        onOpenLightBulb={() => setLightBulbOpen(true)}
       />
 
       {/* Main Content Shell */}
-      <div className="flex min-h-screen flex-col lg:pl-[216px]">
-        {/* Single Clean 60px Top Header Bar */}
+      <div className="flex min-h-screen flex-col lg:pl-[236px]">
+        {/* Alabaster Top Header Bar */}
         <DemoModeBar
-          pageTitle={TAB_TITLES[currentTab]}
+          pageTitle={TAB_TITLES[activeTab]}
           demoMode={demoMode}
           onToggleDemoMode={() => setDemoMode((prev) => !prev)}
           onWatchLiveAutomation={handleWatchLiveAutomation}
@@ -445,24 +472,42 @@ function MainApp() {
           onOpenLightBulb={() => setLightBulbOpen(true)}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           guideTooltip={currentGuide?.headline}
+          candidates={candidates}
+          onSelectCandidate={handleSelectCandidateFromShell}
+          onNavigateTab={setActiveTab}
         />
 
         {/* Active Screen Viewport */}
-        <main className="flex-1 px-4 py-7 sm:px-6">
-          <div className="mx-auto max-w-[1320px]">
-            {currentTab === 'studio' && (
+        <main className="flex-1 px-4 pb-10 pt-3 sm:px-7">
+          <div className="mx-auto max-w-[1360px]">
+            {activeTab === 'pulse' && (
+              <DashboardHomeView
+                candidates={candidates}
+                posts={posts}
+                conversations={conversations}
+                tasks={tasks}
+                onNavigateTab={setActiveTab}
+                onSelectPresetAndRun={handleSelectPresetAndRun}
+                onSelectCandidate={handleSelectCandidateFromShell}
+                onOpenThread={handleOpenThread}
+              />
+            )}
+
+            {activeTab === 'studio' && (
               <JobStudioView
                 demoMode={demoMode}
                 activePresetId={activePresetId}
                 onSelectPreset={setActivePresetId}
                 automationTrigger={automationTrigger}
+                pendingAutomationRun={pendingAutomationRun}
+                onConsumeAutomationRun={handleConsumeAutomationRun}
                 onAutomationStateChange={setIsAutomating}
                 onPublishDrafts={handlePublishDrafts}
                 onNavigateActivity={() => setActiveTab('activity')}
               />
             )}
 
-            {currentTab === 'candidates' && (
+            {activeTab === 'candidates' && (
               <CandidatesView
                 candidates={candidates}
                 selectedCandidateId={selectedCandidateId}
@@ -473,7 +518,7 @@ function MainApp() {
               />
             )}
 
-            {currentTab === 'messages' && (
+            {activeTab === 'messages' && (
               <MessagesView
                 conversations={conversations}
                 activeThreadId={activeThreadId}
@@ -483,7 +528,7 @@ function MainApp() {
               />
             )}
 
-            {currentTab === 'activity' && (
+            {activeTab === 'activity' && (
               <ActivityView
                 posts={posts}
                 onReplyComment={handleReplyComment}
@@ -491,7 +536,7 @@ function MainApp() {
               />
             )}
 
-            {currentTab === 'tasks' && (
+            {activeTab === 'tasks' && (
               <TasksView
                 tasks={tasks}
                 onToggleTask={handleToggleTask}
@@ -503,20 +548,20 @@ function MainApp() {
         </main>
       </div>
 
-      {/* Calm Light Bulb Screen Guide Modal */}
+      {/* Bento Light Bulb Screen Guide Modal */}
       <LightBulbModal
         isOpen={lightBulbOpen}
-        activeTab={currentTab}
+        activeTab={activeTab}
         onClose={() => setLightBulbOpen(false)}
         onNavigateTab={setActiveTab}
         onTryQuickAction={handleLightBulbQuickAction}
       />
 
-      {/* Minimal Toast Notification */}
+      {/* Minimal Floating Bento Toast Notification */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-xl border border-[#EBEBEB] bg-white px-4 py-3 shadow-elevated">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-          <span className="text-[13px] font-medium text-[#0F172A]">
+        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-full border border-[#EBEBEB] bg-white px-5 py-3 shadow-[0_12px_36px_rgba(15,23,42,0.12)]">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#22C55E]" />
+          <span className="text-[13px] font-medium text-[#111111]">
             {toast.message}
           </span>
           {toast.actionLabel && toast.onAction && (
@@ -526,7 +571,7 @@ function MainApp() {
                 toast.onAction?.();
                 setToast(null);
               }}
-              className="text-[12.5px] font-semibold text-[#0E6BB5] hover:underline"
+              className="rounded-full bg-[#F4F4F4] px-3 py-1 text-[12px] font-semibold text-[#111111] transition-colors hover:bg-[#EAEAEA]"
             >
               {toast.actionLabel}
             </button>
@@ -535,7 +580,7 @@ function MainApp() {
             type="button"
             onClick={() => setToast(null)}
             aria-label="Dismiss notification"
-            className="text-slate-400 hover:text-slate-600"
+            className="text-[#8C939B] hover:text-[#111111]"
           >
             <X className="h-3.5 w-3.5" />
           </button>

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Plus, X } from 'lucide-react';
+import { Check, ChevronDown, Plus, X } from 'lucide-react';
 import { TaskCategory, TodoTask } from '../types';
+import { getCandidateAvatar, getNameInitials } from '../utils/avatars';
 
 export interface TasksViewProps {
   tasks: TodoTask[];
@@ -150,14 +151,18 @@ export function TasksView({
     { id: 'message-inbound', label: 'Messaged Me', count: counts.message },
     { id: 'call', label: 'Calls', count: counts.call },
     { id: 'email', label: 'Emails', count: counts.email },
-    { id: 'completed', label: 'Done', count: counts.completed > 0 ? counts.completed : undefined },
+    {
+      id: 'completed',
+      label: 'Done',
+      count: counts.completed > 0 ? counts.completed : undefined,
+    },
   ];
 
   return (
     <div className="space-y-5">
-      {/* Clean 1-row filter bar + primary + Add Task button */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EBEBEB] pb-3">
-        <div className="flex flex-wrap items-center gap-5">
+      {/* Clean Pill Filter Bar + Charcoal #1A1D1F Pill + Add Task Button */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {filterTabs.map((tab) => {
             const active = activeFilter === tab.id;
             return (
@@ -165,20 +170,22 @@ export function TasksView({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveFilter(tab.id)}
-                className={`relative pb-3 -mb-[13px] text-[13.5px] whitespace-nowrap transition-colors border-b-2 ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-[13px] whitespace-nowrap transition-all ${
                   active
-                    ? 'border-[#0E6BB5] text-[#0E6BB5] font-medium'
-                    : 'border-transparent text-slate-500 hover:text-slate-900'
+                    ? 'border-[#1A1D1F] bg-[#1A1D1F] text-white font-semibold shadow-sm'
+                    : 'border-[#EFEFEF] bg-white text-[#1A1D1F] hover:bg-[#F6F6F6] font-medium shadow-[0_2px_8px_rgba(15,23,42,0.03)]'
                 }`}
               >
-                {tab.label}
+                <span>{tab.label}</span>
                 {typeof tab.count === 'number' && (
                   <span
-                    className={`ml-1 text-[12px] tabular-nums ${
-                      active ? 'text-[#0E6BB5]/80' : 'text-slate-400'
+                    className={`rounded-full px-1.5 py-0.5 text-[11px] tabular-nums leading-none ${
+                      active
+                        ? 'bg-white/20 text-white'
+                        : 'bg-[#F6F6F6] text-[#6F767E]'
                     }`}
                   >
-                    ({tab.count})
+                    {tab.count}
                   </span>
                 )}
               </button>
@@ -188,7 +195,7 @@ export function TasksView({
 
         <div className="flex items-center gap-3">
           {feedback && (
-            <span className="inline-flex items-center gap-1 text-[12.5px] font-medium text-emerald-600">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-[12.5px] font-medium text-emerald-700">
               <Check className="h-3.5 w-3.5" />
               {feedback}
             </span>
@@ -196,7 +203,7 @@ export function TasksView({
           <button
             type="button"
             onClick={() => setShowAddForm((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E6BB5] px-3.5 py-2 text-[13px] font-medium text-white hover:bg-[#09528D] transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#1A1D1F] px-4 py-2.5 text-[13px] font-medium text-white hover:bg-[#111315] shadow-sm transition-colors"
           >
             {showAddForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
             {showAddForm ? 'Close' : 'Add Task'}
@@ -204,11 +211,11 @@ export function TasksView({
         </div>
       </div>
 
-      {/* Toggleable sleek inline form */}
+      {/* Toggleable Bento Inline Form */}
       {showAddForm && (
         <form
           onSubmit={handleCreateTask}
-          className="bg-white border border-[#EBEBEB] rounded-xl p-5 space-y-4"
+          className="bg-white border border-[#EFEFEF] rounded-[24px] shadow-[0_2px_12px_rgba(15,23,42,0.03)] p-6 space-y-4"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <input
@@ -216,7 +223,7 @@ export function TasksView({
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="Task description (e.g. Call Mike about 7:30 AM coffee)"
-              className="sm:col-span-2 rounded-lg border border-[#EBEBEB] bg-[#FAFAFA] px-3 py-2 text-[13px] text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#0E6BB5] focus:outline-none"
+              className="sm:col-span-2 rounded-full border border-[#EFEFEF] bg-[#F6F6F6] px-4 py-2.5 text-[13px] text-[#1A1D1F] placeholder:text-[#9A9FA5] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none transition-colors"
             />
             <input
               type="text"
@@ -224,61 +231,67 @@ export function TasksView({
               value={newCandidateName}
               onChange={(e) => setNewCandidateName(e.target.value)}
               placeholder="Candidate name *"
-              className="rounded-lg border border-[#EBEBEB] bg-[#FAFAFA] px-3 py-2 text-[13px] text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#0E6BB5] focus:outline-none"
+              className="rounded-full border border-[#EFEFEF] bg-[#F6F6F6] px-4 py-2.5 text-[13px] text-[#1A1D1F] placeholder:text-[#9A9FA5] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none transition-colors"
             />
             <input
               type="text"
               value={newContactInfo}
               onChange={(e) => setNewContactInfo(e.target.value)}
               placeholder="Phone or email"
-              className="rounded-lg border border-[#EBEBEB] bg-[#FAFAFA] px-3 py-2 text-[13px] text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#0E6BB5] focus:outline-none"
+              className="rounded-full border border-[#EFEFEF] bg-[#F6F6F6] px-4 py-2.5 text-[13px] text-[#1A1D1F] placeholder:text-[#9A9FA5] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none transition-colors"
             />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <select
-                aria-label="Channel"
-                value={newCategory}
-                onChange={(e) => setNewCategory(e.target.value as TaskCategory)}
-                className="rounded-lg border border-[#EBEBEB] bg-white px-3 py-1.5 text-[12.5px] text-slate-700 focus:border-[#0E6BB5] focus:outline-none"
-              >
-                <option value="call">Call</option>
-                <option value="sms-inbound">Text (SMS)</option>
-                <option value="message-inbound">Message</option>
-                <option value="email">Email</option>
-              </select>
+              <div className="relative">
+                <select
+                  aria-label="Channel"
+                  value={newCategory}
+                  onChange={(e) => setNewCategory(e.target.value as TaskCategory)}
+                  className="appearance-none rounded-full border border-[#EFEFEF] bg-[#F6F6F6] pl-4 pr-8 py-2 text-[12.5px] font-medium text-[#1A1D1F] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none cursor-pointer"
+                >
+                  <option value="call">Call</option>
+                  <option value="sms-inbound">Text (SMS)</option>
+                  <option value="message-inbound">Message</option>
+                  <option value="email">Email</option>
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#6F767E]" />
+              </div>
 
               <input
                 type="text"
                 value={newCandidateTown}
                 onChange={(e) => setNewCandidateTown(e.target.value)}
                 placeholder="Town"
-                className="w-36 rounded-lg border border-[#EBEBEB] bg-[#FAFAFA] px-3 py-1.5 text-[12.5px] text-slate-700 placeholder:text-slate-400 focus:bg-white focus:border-[#0E6BB5] focus:outline-none"
+                className="w-36 rounded-full border border-[#EFEFEF] bg-[#F6F6F6] px-4 py-2 text-[12.5px] text-[#1A1D1F] placeholder:text-[#9A9FA5] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none"
               />
 
-              <select
-                aria-label="Assignee"
-                value={newAssignee}
-                onChange={(e) => setNewAssignee(e.target.value as TodoTask['assignee'])}
-                className="rounded-lg border border-[#EBEBEB] bg-white px-3 py-1.5 text-[12.5px] text-slate-700 focus:border-[#0E6BB5] focus:outline-none"
-              >
-                <option value="Matt Villegas">Matt</option>
-                <option value="Sarah (Office)">Sarah</option>
-              </select>
+              <div className="relative">
+                <select
+                  aria-label="Assignee"
+                  value={newAssignee}
+                  onChange={(e) => setNewAssignee(e.target.value as TodoTask['assignee'])}
+                  className="appearance-none rounded-full border border-[#EFEFEF] bg-[#F6F6F6] pl-4 pr-8 py-2 text-[12.5px] font-medium text-[#1A1D1F] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none cursor-pointer"
+                >
+                  <option value="Matt Villegas">Matt</option>
+                  <option value="Sarah (Office)">Sarah</option>
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#6F767E]" />
+              </div>
             </div>
 
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setShowAddForm(false)}
-                className="rounded-lg px-3 py-1.5 text-[12.5px] font-medium text-slate-500 hover:text-slate-900"
+                className="rounded-full px-4 py-2 text-[12.5px] font-medium text-[#6F767E] hover:text-[#1A1D1F] transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-[#0E6BB5] px-4 py-1.5 text-[12.5px] font-medium text-white hover:bg-[#09528D] transition-colors"
+                className="rounded-full bg-[#1A1D1F] px-5 py-2 text-[12.5px] font-medium text-white hover:bg-[#111315] transition-colors"
               >
                 Save Task
               </button>
@@ -287,14 +300,14 @@ export function TasksView({
         </form>
       )}
 
-      {/* Ultra-clean checklist rows inside one white bordered card */}
-      <div className="bg-white border border-[#EBEBEB] rounded-xl overflow-hidden divide-y divide-[#F1F5F9]">
+      {/* Generous Pure-White Bento Checklist Card */}
+      <div className="bg-white border border-[#EFEFEF] rounded-[24px] shadow-[0_2px_12px_rgba(15,23,42,0.03)] overflow-hidden divide-y divide-[#F3F4F6]">
         {filteredTasks.length === 0 ? (
           <div className="p-12 text-center">
-            <p className="text-[14px] font-medium text-slate-900">
+            <p className="text-[15px] font-semibold text-[#1A1D1F]">
               {activeFilter === 'completed' ? 'No completed tasks yet' : 'All caught up'}
             </p>
-            <p className="mt-1 text-[12.5px] text-slate-500">
+            <p className="mt-1 text-[13px] text-[#6F767E]">
               {activeFilter === 'completed'
                 ? 'Checked tasks will appear here.'
                 : 'No open follow-ups in this filter.'}
@@ -303,84 +316,103 @@ export function TasksView({
         ) : (
           filteredTasks.map((task) => {
             const isUrgent = task.priority === 'Urgent' && !task.completed;
+            const avatarSrc = getCandidateAvatar(task.candidateName);
+
             return (
               <div
                 key={task.id}
-                className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAFAFA] transition-colors"
+                className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#FAFAFA] transition-colors"
               >
-                {/* Left: Checkbox + Title + 1-line metadata */}
-                <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                {/* Left: Checkbox + Candidate Portrait + Title & Metadata */}
+                <div className="flex items-center gap-3.5 min-w-0 flex-1">
                   <button
                     type="button"
                     onClick={() => onToggleTask(task.id)}
                     aria-label={task.completed ? 'Mark incomplete' : 'Mark complete'}
-                    className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded border transition-colors ${
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
                       task.completed
                         ? 'border-emerald-600 bg-emerald-600 text-white'
-                        : 'border-slate-300 bg-white text-transparent hover:border-[#0E6BB5]'
+                        : 'border-[#D1D5DB] bg-white text-transparent hover:border-[#1A1D1F]'
                     }`}
                   >
                     <Check className="h-3 w-3 stroke-[2.5]" />
                   </button>
+
+                  {avatarSrc ? (
+                    <img
+                      src={avatarSrc}
+                      alt={task.candidateName}
+                      className={`h-9 w-9 rounded-full object-cover ring-2 ring-white shadow-sm shrink-0 ${
+                        task.completed ? 'opacity-50 grayscale' : ''
+                      }`}
+                    />
+                  ) : (
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F6F6F6] ring-2 ring-white shadow-sm text-[11.5px] font-semibold text-[#1A1D1F]">
+                      {getNameInitials(task.candidateName)}
+                    </div>
+                  )}
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       {isUrgent && (
                         <span
                           title="Urgent"
-                          className="h-1.5 w-1.5 rounded-full bg-[#DC1B16] shrink-0"
+                          className="h-2 w-2 rounded-full bg-[#DC1B16] shrink-0"
                         />
                       )}
                       <span
-                        className={`text-[13.5px] font-medium leading-snug truncate ${
+                        className={`text-[14px] font-semibold leading-snug truncate ${
                           task.completed
-                            ? 'text-slate-400 line-through'
-                            : 'text-slate-900'
+                            ? 'text-[#9A9FA5] line-through'
+                            : 'text-[#1A1D1F]'
                         }`}
                       >
                         {task.title}
                       </span>
                     </div>
 
-                    <p className="mt-0.5 text-[12px] text-slate-500 truncate tabular-nums">
+                    <p className="mt-0.5 text-[12.5px] text-[#6F767E] truncate tabular-nums">
                       {actionPrefix(task)} · {task.candidateName} ·{' '}
                       {shortTownName(task.candidateTown)} · {task.contactInfo}
                     </p>
                   </div>
                 </div>
 
-                {/* Right: Subtle assignee selector + compact Call / Text links */}
-                <div className="flex items-center gap-4 pl-8 sm:pl-0 shrink-0">
-                  <select
-                    aria-label={`Assign ${task.candidateName}`}
-                    value={task.assignee}
-                    onChange={(e) =>
-                      onAssignTask(task.id, e.target.value as TodoTask['assignee'])
-                    }
-                    className="rounded-md border border-transparent hover:border-[#EBEBEB] bg-transparent px-2 py-1 text-[12.5px] text-slate-600 focus:border-[#0E6BB5] focus:bg-white focus:outline-none cursor-pointer"
-                  >
-                    <option value="Matt Villegas">Matt</option>
-                    <option value="Sarah (Office)">Sarah</option>
-                  </select>
+                {/* Right: Pill Assignee Selector + Crisp Pill Action Buttons (Call, Reply) */}
+                <div className="flex items-center gap-2.5 pl-9 sm:pl-0 shrink-0">
+                  <div className="relative">
+                    <select
+                      aria-label={`Assign ${task.candidateName}`}
+                      value={task.assignee}
+                      onChange={(e) =>
+                        onAssignTask(task.id, e.target.value as TodoTask['assignee'])
+                      }
+                      className="appearance-none rounded-full border border-transparent bg-[#F6F6F6] hover:bg-[#ECEEEF] pl-3 pr-7 py-1.5 text-[12px] font-medium text-[#6F767E] hover:text-[#1A1D1F] focus:border-[#1A1D1F]/20 focus:bg-white focus:outline-none cursor-pointer transition-colors"
+                    >
+                      <option value="Matt Villegas">Matt</option>
+                      <option value="Sarah (Office)">Sarah</option>
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 h-3 w-3 text-[#6F767E]" />
+                  </div>
 
-                  <div className="flex items-center gap-3 text-[12.5px] font-medium">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() =>
                         showNotice(`Calling ${task.candidateName} (${task.contactInfo})`)
                       }
-                      className="text-slate-500 hover:text-[#0E6BB5] transition-colors"
+                      className="rounded-full border border-[#EFEFEF] bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#1A1D1F] hover:bg-[#F6F6F6] transition-colors"
                     >
                       Call
                     </button>
                     <button
                       type="button"
                       onClick={() =>
-                        showNotice(`Text ready for ${task.candidateName} (${task.contactInfo})`)
+                        showNotice(`Reply ready for ${task.candidateName} (${task.contactInfo})`)
                       }
-                      className="text-slate-500 hover:text-[#0E6BB5] transition-colors"
+                      className="rounded-full bg-[#1A1D1F] px-3.5 py-1.5 text-[12.5px] font-medium text-white hover:bg-[#111315] transition-colors"
                     >
-                      Text
+                      Reply
                     </button>
                   </div>
                 </div>

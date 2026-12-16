@@ -13,6 +13,11 @@ import {
   TabId,
   TodoTask,
 } from '../types';
+import {
+  MessagePlatform,
+  PlatformIcon,
+  normalizePlatform,
+} from './PlatformIcon';
 
 export interface DashboardHomeViewProps {
   candidates: Candidate[];
@@ -29,7 +34,9 @@ interface FeaturedTech {
   candidateId: string;
   firstName: string;
   avatar: string;
-  fallbackScore: number;
+  platform: MessagePlatform;
+  sourceLabel: string;
+  sourceDetail: string;
   fallbackTown: string;
 }
 
@@ -38,35 +45,45 @@ const FEATURED_TECHS: FeaturedTech[] = [
     candidateId: 'cand-1',
     firstName: 'Mike',
     avatar: './assets/avatar-mike.jpg',
-    fallbackScore: 97,
+    platform: 'Facebook',
+    sourceLabel: 'Facebook',
+    sourceDetail: 'Shelton FB',
     fallbackTown: 'Shelton',
   },
   {
     candidateId: 'cand-3',
     firstName: 'Carlos',
     avatar: './assets/avatar-carlos.jpg',
-    fallbackScore: 95,
+    platform: 'Indeed',
+    sourceLabel: 'Indeed',
+    sourceDetail: 'Indeed',
     fallbackTown: 'Fairfield',
   },
   {
     candidateId: 'cand-2',
     firstName: 'Devon',
     avatar: './assets/avatar-devon.jpg',
-    fallbackScore: 94,
+    platform: 'Reddit',
+    sourceLabel: 'r/HVAC',
+    sourceDetail: 'r/HVAC',
     fallbackTown: 'Monroe',
   },
   {
     candidateId: 'cand-5',
     firstName: 'Anthony',
     avatar: './assets/avatar-anthony.jpg',
-    fallbackScore: 93,
+    platform: 'LinkedIn',
+    sourceLabel: 'LinkedIn',
+    sourceDetail: 'LinkedIn',
     fallbackTown: 'Trumbull',
   },
   {
     candidateId: 'cand-4',
     firstName: 'Tyler',
     avatar: './assets/avatar-tyler.jpg',
-    fallbackScore: 91,
+    platform: 'Reddit',
+    sourceLabel: 'r/CT',
+    sourceDetail: 'r/Connecticut',
     fallbackTown: 'Stratford',
   },
 ];
@@ -473,15 +490,15 @@ export function DashboardHomeView({
             </button>
           </div>
 
-          {/* Photorealistic Circular Techs Row (Exact Reference 1 Avatar Strip) */}
+          {/* Photorealistic Circular Techs Row (Who Replied + Platform Badges) */}
           <div className="mt-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <h3 className="text-[15px] font-semibold tracking-tight text-[#111111]">
-                  {candidates.length} top local techs ready today!
+                  {FEATURED_TECHS.length} local techs replied today!
                 </h3>
                 <p className="mt-0.5 text-[12.5px] text-[#6F767E]">
-                  Click any verified Fairfield County technician to inspect match &amp; reply.
+                  See who messaged back across your posts — you decide who to interview.
                 </p>
               </div>
               {openTasksCount > 0 && (
@@ -501,7 +518,9 @@ export function DashboardHomeView({
                 const liveCandidate = candidates.find(
                   (c) => c.id === tech.candidateId
                 );
-                const score = liveCandidate?.matchScore ?? tech.fallbackScore;
+                const matchingThread = conversations.find(
+                  (c) => c.candidateId === tech.candidateId
+                );
                 const town = liveCandidate
                   ? liveCandidate.town.replace(', CT', '')
                   : tech.fallbackTown;
@@ -510,9 +529,15 @@ export function DashboardHomeView({
                   <button
                     key={tech.candidateId}
                     type="button"
-                    onClick={() => onSelectCandidate(tech.candidateId)}
-                    title={`${liveCandidate?.name || tech.firstName} · ${town}, CT · ${score}% match`}
-                    className="group flex flex-col items-center gap-2 focus:outline-none"
+                    onClick={() => {
+                      if (matchingThread) {
+                        onOpenThread(tech.candidateId);
+                      } else {
+                        onSelectCandidate(tech.candidateId);
+                      }
+                    }}
+                    title={`${liveCandidate?.name || tech.firstName} · Replied on ${tech.sourceDetail} · ${town}, CT`}
+                    className="group flex flex-col items-center gap-1.5 focus:outline-none"
                   >
                     <div className="relative">
                       <img
@@ -520,29 +545,45 @@ export function DashboardHomeView({
                         alt={liveCandidate?.name || tech.firstName}
                         className="h-14 w-14 rounded-full object-cover ring-2 ring-white shadow-[0_4px_12px_rgba(15,23,42,0.08)] transition-transform duration-200 group-hover:scale-105"
                       />
-                      <span className="absolute -bottom-1 -right-1 rounded-full bg-[#ECFDF3] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[#15803D] ring-2 ring-white tabular-nums">
-                        {score}%
+                      <span
+                        className={`absolute -bottom-0.5 -right-0.5 flex items-center justify-center bg-white ring-2 ring-white shadow-[0_2px_6px_rgba(15,23,42,0.16)] ${
+                          tech.platform === 'Reddit'
+                            ? 'rounded-full'
+                            : 'rounded-[5px]'
+                        }`}
+                      >
+                        <PlatformIcon channel={tech.platform} size={20} />
                       </span>
                     </div>
-                    <span className="text-[12.5px] font-medium text-[#6F767E] transition-colors group-hover:text-[#111111]">
-                      {tech.firstName}
-                    </span>
+                    <div className="flex flex-col items-center leading-tight">
+                      <span className="text-[12.5px] font-semibold text-[#111111] transition-colors group-hover:text-black">
+                        {tech.firstName}
+                      </span>
+                      <span className="mt-0.5 text-[11px] font-medium text-[#8C939B]">
+                        {tech.sourceLabel}
+                      </span>
+                    </div>
                   </button>
                 );
               })}
 
-              {/* Circular Bordered View All Button */}
+              {/* Circular Bordered All Replies Button */}
               <button
                 type="button"
-                onClick={() => onNavigateTab('candidates')}
-                className="group flex flex-col items-center gap-2 focus:outline-none"
+                onClick={() => onNavigateTab('messages')}
+                className="group flex flex-col items-center gap-1.5 focus:outline-none"
               >
                 <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#111111] shadow-[0_2px_8px_rgba(15,23,42,0.03)] transition-all duration-200 group-hover:scale-105 group-hover:border-[#D0D4D9] group-hover:bg-[#FAFAFA]">
                   <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-0.5" />
                 </span>
-                <span className="text-[12.5px] font-medium text-[#6F767E] transition-colors group-hover:text-[#111111]">
-                  View all
-                </span>
+                <div className="flex flex-col items-center leading-tight">
+                  <span className="text-[12.5px] font-medium text-[#6F767E] transition-colors group-hover:text-[#111111]">
+                    View all
+                  </span>
+                  <span className="mt-0.5 text-[11px] font-medium text-[#8C939B]">
+                    All replies
+                  </span>
+                </div>
               </button>
             </div>
           </div>
@@ -806,6 +847,7 @@ export function DashboardHomeView({
                 avatar: './assets/avatar-mike.jpg',
                 channelLabel: thread.primaryChannel,
               };
+              const platform = normalizePlatform(thread.primaryChannel);
 
               return (
                 <button
@@ -823,6 +865,15 @@ export function DashboardHomeView({
                     {thread.unreadCount > 0 && (
                       <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-[#22C55E] ring-2 ring-white" />
                     )}
+                    <span
+                      className={`absolute -bottom-0.5 -right-0.5 flex items-center justify-center bg-white ring-2 ring-white shadow-sm ${
+                        platform === 'Reddit'
+                          ? 'rounded-full'
+                          : 'rounded-[4.5px]'
+                      }`}
+                    >
+                      <PlatformIcon channel={platform} size={17} />
+                    </span>
                   </div>
 
                   <div className="min-w-0 flex-1">

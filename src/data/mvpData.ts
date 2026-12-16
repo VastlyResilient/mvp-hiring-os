@@ -1418,14 +1418,14 @@ export const LIGHTBULB_GUIDES: Record<string, LightBulbGuide> = {
   pulse: {
     tabId: 'pulse',
     screenName: 'Dashboard · Hiring Week Command Center',
-    headline: 'Your 30-Second Hiring Week Snapshot — Automated Search, Reach & Top Techs',
+    headline: 'Your 30-Second Hiring Week Snapshot — Who Replied & Where',
     summary:
-      'Right now, this screen gives you one calm morning view of every licensed tech entering your pipeline, which Fairfield County groups are bringing free organic reach, and who just messaged you—saving 8–10 hours of manual posting and resume sifting every Hiring Week.',
+      'Matt always makes every hiring decision. This screen simply posts your jobs everywhere, gathers everyone who replied back across Reddit, Facebook Groups, Indeed, and LinkedIn, and organizes their CT license and commute details so you can review faster.',
     responsibilities: [
       {
-        title: 'AI Finds & Ranks the Best Local Techs Automatically',
+        title: 'See Who Replied Back & Where They Messaged From',
         description:
-          'Click any technician portrait at the top to see why the AI scored them #1—checking active CT S-2, D-2, or P-2 licenses, under-22-minute commutes from Trumbull, Shelton, or Monroe, and long-term retention signals.',
+          'Click any technician portrait at the top to jump straight into their reply thread—each portrait shows the platform icon (Facebook, Indeed, r/HVAC, LinkedIn, or r/CT) so you decide who to call or invite to the shop.',
       },
       {
         title: 'See Which CT Platforms & Groups Drive Free Reach',
@@ -1433,13 +1433,13 @@ export const LIGHTBULB_GUIDES: Record<string, LightBulbGuide> = {
           'Hover the weekly reach bars to see how organic posts in r/HVAC, r/Connecticut, and Trumbull/Shelton Facebook groups beat paid ads using algorithm-friendly keywords like transparent pay and "Zero Private Equity."',
       },
       {
-        title: 'One-Click Launch Into Hiring Week Campaigns',
+        title: 'Post Everywhere Fast — While You Stay 100% in Control',
         description:
-          'Click any active job card or hit Watch Live AI Demo to turn one plain job post into platform-tuned campaigns across Reddit, Facebook Groups, Indeed 06611, and LinkedIn in under 2 minutes.',
+          'Click any active job card or hit Watch Live AI Demo to turn one plain job post into platform-tuned posts across Reddit, Facebook Groups, Indeed 06611, and LinkedIn in under 2 minutes—with Matt making every hiring call.',
       },
     ],
     bottleneckTip:
-      'During Hiring Week, most shop owners lose 8–10 hours bouncing between Indeed, Facebook, and voicemails. Checking this Dashboard for 30 seconds at 7:00 AM keeps your best local CT techs warm before private-equity shops ever call them back.',
+      'During Hiring Week, most shop owners lose 8–10 hours bouncing between Indeed, Facebook, and voicemails. Checking who replied here for 30 seconds at 7:00 AM lets you personally reach out to strong local CT techs before private-equity shops ever call them back.',
     quickActionLabel: 'Watch ~95s Live AI Demo',
   },
   studio: {
@@ -1471,30 +1471,30 @@ export const LIGHTBULB_GUIDES: Record<string, LightBulbGuide> = {
   },
   candidates: {
     tabId: 'candidates',
-    screenName: 'Candidates · AI Talent Radar',
-    headline: 'Instantly See Your Best Licensed CT Techs — Ranked by Stay Power',
+    screenName: 'Candidates · Local Tech Review Board',
+    headline: 'Every Local CT Tech Who Replied — Organized So You Decide Faster',
     summary:
-      'Right now, AI is scoring every incoming applicant from Reddit, Facebook, Indeed, and LinkedIn side by side so you never waste an evening reading 40 unqualified resumes after a full day on routes.',
+      'Matt always makes every hiring call—AI never picks candidates for you. This board simply gathers everyone who replied across Reddit, Facebook, Indeed, and LinkedIn and organizes their CT license, commute time, and screening answers side by side.',
     responsibilities: [
       {
-        title: 'Fairfield County Retention & License Scoring',
+        title: 'CT License & Commute Details Organized Upfront',
         description:
-          'Automatically checks active CT S-2, D-2, or P-2 licenses, EPA 608 Universal, and commute time to 383 Unity Rd—local techs under 22 minutes away in Shelton, Monroe, Fairfield, or Stratford stay 2.4x longer.',
+          'Lays out active CT S-2, D-2, or P-2 licenses, EPA 608 Universal, and commute time to 383 Unity Rd as a helpful fit signal—local techs under 22 minutes away in Shelton, Monroe, Fairfield, or Stratford stay 2.4x longer.',
       },
       {
-        title: 'Spots Craft-First Techs Leaving PE Shops',
+        title: 'Read Craft-First Screening Answers at a Glance',
         description:
-          'Flags experienced residential techs who want honest boiler, heat pump, and plumbing work without aggressive sales quotas—the exact profile that earns MVP 5-star homeowner reviews.',
+          'See each tech’s own replies about honest boiler, heat pump, and plumbing work without aggressive sales quotas—so you can personally decide who fits MVP’s 4th-generation crew.',
       },
       {
-        title: 'Plain-English Breakdown & 1-Click Outreach',
+        title: 'Plain-English Highlights & 1-Click Direct Follow-Up',
         description:
-          'Click any tech to see their exact equipment mastery (Viessmann, Mitsubishi, Navien), verified screening answers, and one-tap buttons to call, text, or book a Unity Rd coffee.',
+          'Click any tech to inspect their equipment experience (Viessmann, Mitsubishi, Navien), verified screening answers, and one-tap buttons to message, call, or invite them to 383 Unity Rd.',
       },
     ],
     bottleneckTip:
-      'In Hiring Week, the #1 reason great licensed techs slip away is slow follow-up. Calling a 94%+ local match within 30 minutes makes them 3x more likely to accept a ride-along at 383 Unity Rd.',
-    quickActionLabel: 'Inspect #1 Ranked Tech (Mike Russo)',
+      'In Hiring Week, the #1 reason great licensed techs slip away is slow follow-up. Having every reply’s license and commute organized on one screen lets Matt personally call the techs he likes within 30 minutes.',
+    quickActionLabel: 'Review Top Local Reply (Mike Russo)',
   },
   messages: {
     tabId: 'messages',

@@ -134,7 +134,7 @@ export function CandidatesView({
               <Sparkles className="h-4 w-4" />
             </span>
             <p className="text-[13.5px] text-[#6F767E] truncate">
-              <span className="font-semibold text-[#1A1D1F]">AI Hiring Insight:</span>{' '}
+              <span className="font-semibold text-[#1A1D1F]">Local Hiring Data:</span>{' '}
               CT-licensed techs within 20 min of Trumbull stay 2.4x longer
             </p>
           </div>
@@ -330,7 +330,7 @@ export function CandidatesView({
                             selectedCandidate.matchScore
                           )}`}
                         >
-                          {selectedCandidate.matchScore}% match
+                          {selectedCandidate.matchScore}% fit score
                         </span>
                       </div>
                       <p className="mt-1 text-[13px] text-[#6F767E] tabular-nums">
@@ -404,7 +404,7 @@ export function CandidatesView({
                 {/* Soft #F6F6F6 Nested Insight Callout */}
                 <div className="rounded-[20px] bg-[#F6F6F6] p-4 sm:p-5">
                   <h3 className="text-[11.5px] font-semibold uppercase tracking-wider text-[#6F767E]">
-                    Why they&apos;re a top match
+                    Key highlights for your review
                   </h3>
                   <p className="mt-2 text-[14px] leading-relaxed text-[#1A1D1F]">
                     {selectedCandidate.whyTopRanked}

@@ -241,7 +241,7 @@ function LiveSubmitFooter({
       {isSubmitted ? (
         <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#15803D] px-4 py-2 text-[12.5px] font-bold text-white shadow-sm">
           <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-          <span>Submitted &amp; Live</span>
+          <span>Submitted &amp; Live!</span>
         </span>
       ) : (
         <div className="relative inline-flex shrink-0">
@@ -956,7 +956,11 @@ function FacebookPostMockup({
           <LiveSubmitFooter
             platform="facebook"
             liveAgentState={liveAgentState}
-            buttonLabel={`Post to ${groupName}`}
+            buttonLabel={
+              groupName.toLowerCase().includes('shelton')
+                ? 'Post to Shelton Group'
+                : `Post to ${groupName}`
+            }
             submittedLabel={`✓ Submitted & Live on Facebook (${groupName})!`}
             buttonStyleClass="rounded-lg bg-[#1877F2] font-bold text-white"
             helperNote={`Auto-queuing across ${draft.groups.filter((g) => g.selected).length} verified CT Facebook groups`}

@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   Check,
   CheckCircle2,
@@ -12,14 +13,11 @@ import {
   Eye,
   Loader2,
   MapPin,
-  Pause,
+  MessageSquare,
   Pencil,
   Play,
-  RotateCcw,
   Send,
-  SkipForward,
   Sparkles,
-  Square,
   Users,
   X,
 } from 'lucide-react';
@@ -28,6 +26,7 @@ import {
   ParsedJobSummary,
   PlatformDraft,
   PlatformKey,
+  TabId,
 } from '../types';
 import { JOB_PRESETS } from '../data/mvpData';
 import { generatePlatformDrafts, parseLinkedInPost } from '../utils/copyGenerator';
@@ -44,10 +43,11 @@ export interface JobStudioViewProps {
   onPublishDrafts: (newPosts: ActivityPost[]) => void;
   onNavigateActivity: () => void;
   onNavigateCandidates?: () => void;
+  onNavigateTab?: (tab: TabId) => void;
 }
 
 type StageStatus = 'queued' | 'running' | 'completed';
-type DirectorStatus = 'idle' | 'running' | 'paused' | 'completed';
+type TourStep = 1 | 2 | 3 | 4 | 5;
 
 interface AgentStep {
   id: string;
@@ -72,99 +72,66 @@ const PLATFORM_TABS: { id: PlatformKey; label: string }[] = [
   { id: 'local', label: 'Local CT' },
 ];
 
-const PLATFORM_ORDER: PlatformKey[] = [
-  'reddit',
-  'facebook',
-  'indeed',
-  'linkedin',
-  'local',
-];
-
 const SAMPLE_LABELS: Record<string, string> = {
   'job-hvac-s2': 'HVAC Tech',
   'job-plumber-p2': 'Plumber',
   'job-apprentice': 'Apprentice',
 };
 
-// Exact paced ~95-second (1:35) timeline at 1x speed (~48s at 2x speed)
-const STEP_A_END_MS = 8_000; // 0s -> 8s: Intake & Paste
-const AGENT_STEP_MS = 3_000; // 3s per agent * 5 = 15s
-const STEP_B_END_MS = STEP_A_END_MS + AGENT_STEP_MS * 5; // 23s
-const PLATFORM_SLOT_MS = 14_000; // 14s per platform * 5 = 70s
-const HEADLINE_PHASE_MS = 2_500; // +0.0s -> +2.5s
-const BODY_PHASE_END_MS = 10_000; // +2.5s -> +10.0s (7.5s)
-const SUBMIT_CLICK_END_MS = 11_800; // +10.0s -> +11.8s (1.8s)
-// +11.8s -> +14.0s (2.2s): submitted & live confirmation
-const STEP_C_END_MS = STEP_B_END_MS + PLATFORM_SLOT_MS * PLATFORM_ORDER.length; // 93s
-const TOTAL_DEMO_MS = 95_000; // 1:35 total
+// Calm, crisp per-step animation durations (ms) before pausing for Matt
+const STEP_DURATION_MS: Record<TourStep, number> = {
+  1: 1_500, // Paste LinkedIn job post cleanly
+  2: 2_200, // Tick 5 green checkmarks sequentially
+  3: 3_200, // Type & post Reddit r/HVAC -> Submitted & Live!
+  4: 3_200, // Type & post Facebook Shelton Group -> Submitted & Live!
+  5: 2_200, // Publish Indeed + mark LinkedIn & Local CT all Live!
+};
 
-const SKIP_MILESTONES_MS: number[] = [
-  STEP_A_END_MS, // Jump to Step B Agent 1
-  STEP_A_END_MS + AGENT_STEP_MS, // Agent 2
-  STEP_A_END_MS + AGENT_STEP_MS * 2, // Agent 3
-  STEP_A_END_MS + AGENT_STEP_MS * 3, // Agent 4
-  STEP_A_END_MS + AGENT_STEP_MS * 4, // Agent 5
-  STEP_B_END_MS, // Reddit
-  STEP_B_END_MS + PLATFORM_SLOT_MS, // Facebook
-  STEP_B_END_MS + PLATFORM_SLOT_MS * 2, // Indeed
-  STEP_B_END_MS + PLATFORM_SLOT_MS * 3, // LinkedIn
-  STEP_B_END_MS + PLATFORM_SLOT_MS * 4, // Local CT
-  STEP_C_END_MS, // Complete
-];
+const AUTO_PLAY_WAIT_SECONDS = 6;
 
 const INITIAL_STEPS: AgentStep[] = [
   {
     id: 'parser',
     step: 1,
     label: 'Parse Role',
-    runningNote: 'Extracting CT S-2/D-2 license, EPA 608 & $42–$54/hr pay band...',
+    runningNote: 'Reading your pay ($42–$54/hr), CT S-2 license & Trumbull address...',
     status: 'completed',
   },
   {
     id: 'scout',
     step: 2,
     label: 'Find CT Groups',
-    runningNote: 'Locating 17 real Fairfield County groups within 25 min of 383 Unity Rd...',
+    runningNote: 'Picking 17 real local groups in Trumbull, Shelton, Monroe & CT forums...',
     status: 'completed',
   },
   {
     id: 'copywriter',
     step: 3,
     label: 'Write Copy',
-    runningNote: 'Tailoring algorithm keywords & native tone for Reddit, Facebook, Indeed, LinkedIn & CT boards...',
+    runningNote: 'Rewriting each post to fit Reddit, Facebook, Indeed, LinkedIn & CT boards...',
     status: 'completed',
   },
   {
     id: 'screener',
     step: 4,
     label: 'Build Questions',
-    runningNote: 'Pinning 4 CT license & commute screening questions to every inbox thread...',
+    runningNote: 'Adding CT license & commute questions so you only talk to qualified techs...',
     status: 'completed',
   },
   {
     id: 'matcher',
     step: 5,
     label: 'Match Techs',
-    runningNote: 'Cross-checking historical Fairfield County retention signals...',
+    runningNote: 'Setting up local Fairfield County reply tracking for your Messages tab...',
     status: 'completed',
   },
 ];
 
-function formatClock(ms: number): string {
-  const clamped = Math.max(0, Math.min(TOTAL_DEMO_MS, ms));
-  const totalSec = Math.floor(clamped / 1000);
-  const mins = Math.floor(totalSec / 60);
-  const secs = totalSec % 60;
-  return `${mins}:${secs.toString().padStart(2, '0')}`;
-}
-
-function formatTraceTime(ms: number): string {
-  const sec = (ms / 1000).toFixed(2);
-  const parts = sec.split('.');
-  const totalSec = Number(parts[0]);
-  const mins = Math.floor(totalSec / 60);
-  const remSec = totalSec % 60;
-  return `${mins.toString().padStart(2, '0')}:${remSec.toString().padStart(2, '0')}.${parts[1]}`;
+function formatPayCompact(payRange: string): string {
+  return payRange
+    .replace(/\s*\/\s*hr/i, '/hr')
+    .replace(/\s*[–-]\s*/g, '–')
+    .trim();
 }
 
 function buildInitialTrace(
@@ -178,33 +145,33 @@ function buildInitialTrace(
   return [
     {
       id: 'init-1',
-      time: '00:11.00',
+      time: 'Step 1',
       agent: 'parse-role',
-      message: `Detected "${parsed.title}" · ${parsed.payRange} · ${parsed.licenses.join(', ')}`,
+      message: `Read "${parsed.title}" · ${formatPayCompact(parsed.payRange)} · ${parsed.licenses.join(', ')}`,
     },
     {
       id: 'init-2',
-      time: '00:14.00',
+      time: 'Step 2',
       agent: 'find-ct-groups',
-      message: `Matched ${totalSelected} verified communities around Trumbull, CT (25 mi radius)`,
+      message: `Matched ${totalSelected} real communities around Trumbull, CT (25 mi radius)`,
     },
     {
       id: 'init-3',
-      time: '00:17.00',
+      time: 'Step 3',
       agent: 'write-copy',
-      message: `Drafted 5 platform-native posts tuned for local trade engagement`,
+      message: `Drafted 5 platform-native posts tuned for local CT trade engagement`,
     },
     {
       id: 'init-4',
-      time: '00:20.00',
+      time: 'Step 4',
       agent: 'build-questions',
-      message: `Pinned ${parsed.screeningQuestions.length} screening questions to Messages & Quick-Apply`,
+      message: `Pinned ${parsed.screeningQuestions.length} CT license & commute questions to Quick-Apply & Messages`,
     },
     {
       id: 'init-5',
-      time: '00:23.00',
+      time: 'Step 5',
       agent: 'match-techs',
-      message: `Fairfield County retention & license scoring active — ready to post`,
+      message: `Ready to publish across all 5 channels — replies route to your Messages tab`,
     },
   ];
 }
@@ -214,16 +181,15 @@ function buildAgentRunningNotes(
   totalGroups: number
 ): string[] {
   const lic = parsed.licenses.slice(0, 2).join('/');
-  const hasEpa = parsed.licenses.some((l) => /epa/i.test(l));
-  const payClean = parsed.payRange.replace(/\s*\/\s*hr/i, '/hr').replace(/\s+–\s+/g, '–');
+  const payClean = formatPayCompact(parsed.payRange);
   const qCount = parsed.screeningQuestions.length;
 
   return [
-    `Extracting ${lic} license${hasEpa ? ', EPA 608' : ''} & ${payClean} pay band...`,
-    `Locating ${totalGroups} real Fairfield County groups within 25 min of 383 Unity Rd...`,
-    'Tailoring algorithm keywords & native tone for Reddit, Facebook, Indeed, LinkedIn & CT boards...',
-    `Pinning ${qCount} CT license & commute screening questions to every inbox thread...`,
-    'Cross-checking historical Fairfield County retention signals...',
+    `Reading ${lic} license, ${payClean} pay & Trumbull address...`,
+    `Picking ${totalGroups} real local groups in Trumbull, Shelton, Monroe & CT forums...`,
+    'Rewriting each post natively for Reddit, Facebook, Indeed, LinkedIn & Local CT...',
+    `Adding ${qCount} CT license & commute questions to every post...`,
+    'Routing incoming replies straight into your Messages tab...',
   ];
 }
 
@@ -231,106 +197,20 @@ function getAlgorithmKeywordBadge(
   platform: PlatformKey,
   parsed: ParsedJobSummary
 ): string {
-  const payCompact = parsed.payRange
-    .replace(/\s*\/\s*hr/i, '/hr')
-    .replace(/\s*–\s*/g, '–');
+  const payCompact = formatPayCompact(parsed.payRange);
   const lic = parsed.licenses[0] || 'CT S-2';
 
   switch (platform) {
     case 'reddit':
-      return `Keywords: [Trumbull, CT] + "${payCompact}" + "ZERO Private Equity"`;
+      return `Reddit Fit: [Trumbull, CT] + "${payCompact}" + "Zero Private Equity"`;
     case 'facebook':
-      return `Keywords: "Tag them below!" + "383 Unity Rd" + "home for dinner"`;
+      return `Facebook Fit: "Tag a friend" + "383 Unity Rd" + MVP Hiring Flyer`;
     case 'indeed':
-      return `Keywords: "${lic}" + "${payCompact}" + "ZIP 06611 Quick-Apply"`;
+      return `Indeed Fit: "${lic}" + "${payCompact}" + "Trumbull 06611 Quick-Apply"`;
     case 'linkedin':
-      return `Keywords: "1923 family craft" + "2-line hook" + "Link in Comment #1"`;
+      return `LinkedIn Fit: "4th-Gen Family Shop" + "2-line hook"`;
     case 'local':
-      return `Keywords: "383 Unity Rd" + "Direct Owner Line" + "Porter & Chester / Lincoln Tech"`;
-  }
-}
-
-function getPlatformNarration(
-  platform: PlatformKey,
-  platformIndex: number,
-  stage: LiveAgentState['stage'],
-  draft: PlatformDraft | undefined
-): string {
-  const stepNum = `${platformIndex + 1}/5`;
-  const selectedCount = draft
-    ? draft.groups.filter((g) => g.selected).length
-    : 1;
-
-  switch (platform) {
-    case 'reddit': {
-      const sub =
-        draft?.groups.find((g) => g.selected && g.name === 'r/HVAC')?.name ||
-        draft?.groups.find((g) => g.selected)?.name ||
-        'r/HVAC';
-      if (stage === 'typing-headline') {
-        return `Reddit (${stepNum}): Typing [Trumbull, CT] + exact hourly pay bracket to prevent auto-downvotes...`;
-      }
-      if (stage === 'typing-body') {
-        return `Reddit (${stepNum}): Injecting anti-PE family proof & open-comment trigger — 4.2x Hot-feed boost`;
-      }
-      if (stage === 'clicking-submit') {
-        return `Reddit (${stepNum}): Submitting post to ${sub} & ${selectedCount} CT subreddits...`;
-      }
-      return `✓ Live on Reddit (${sub}) — switching to Facebook Groups next...`;
-    }
-    case 'facebook': {
-      const grp =
-        draft?.groups.find((g) => g.selected && g.id === 'fb-shelton-community')
-          ?.name ||
-        draft?.groups.find((g) => g.selected)?.name ||
-        'Shelton, CT Community Group';
-      if (stage === 'typing-headline') {
-        return `Facebook (${stepNum}): Writing neighbor referral hook to spark @mention tags in ${grp}...`;
-      }
-      if (stage === 'typing-body') {
-        return `Facebook (${stepNum}): Adding Shelton/Monroe commute perks & direct text CTA — 3.4x organic reach`;
-      }
-      if (stage === 'clicking-submit') {
-        return `Facebook (${stepNum}): Posting to ${grp} + ${selectedCount} CT community groups...`;
-      }
-      return `✓ Live on Facebook Groups — switching to Indeed next...`;
-    }
-    case 'indeed': {
-      if (stage === 'typing-headline') {
-        return `Indeed (${stepNum}): Indexing exact CT license + hourly wage in title for +42% search impressions...`;
-      }
-      if (stage === 'typing-body') {
-        return `Indeed (${stepNum}): Formatting W-2 benefit tags & Quick-Apply license gate to filter unqualified clicks`;
-      }
-      if (stage === 'clicking-submit') {
-        return `Indeed (${stepNum}): Publishing job to Indeed Trumbull 06611 HVAC/Plumbing feed...`;
-      }
-      return `✓ Live on Indeed (06611) — switching to LinkedIn next...`;
-    }
-    case 'linkedin': {
-      if (stage === 'typing-headline') {
-        return `LinkedIn (${stepNum}): Writing 2-line scroll-stopper hook to lift "See More" dwell rate...`;
-      }
-      if (stage === 'typing-body') {
-        return `LinkedIn (${stepNum}): Putting job URL in Comment #1 to bypass LinkedIn's 40% link reach penalty`;
-      }
-      if (stage === 'clicking-submit') {
-        return `LinkedIn (${stepNum}): Posting Matt Villegas's 4th-gen founder post to Fairfield County feed...`;
-      }
-      return `✓ Live on LinkedIn — switching to CT Local & Trade Boards next...`;
-    }
-    case 'local': {
-      if (stage === 'typing-headline') {
-        return `Local CT (${stepNum}): Writing plain-text no-fluff headline for veteran Fairfield County tradespeople...`;
-      }
-      if (stage === 'typing-body') {
-        return `Local CT (${stepNum}): Adding direct cell text-to-apply + CHCC & Lincoln Tech / Porter & Chester callouts`;
-      }
-      if (stage === 'clicking-submit') {
-        return `Local CT (${stepNum}): Publishing to Craigslist Fairfield County & CT trade school boards...`;
-      }
-      return `✓ Live on Fairfield County CT & Trade Boards — wrapping up all 5 channels!`;
-    }
+      return `Local CT Fit: "383 Unity Rd" + "Direct Owner Line"`;
   }
 }
 
@@ -373,12 +253,191 @@ function buildActivityPostsForDraft(
         author: 'MVP Auto-Monitor',
         handle: `${group.locality} · Live`,
         timestamp: 'Just now',
-        text: `Published with ${draft.algorithmScore}/100 fit for ${group.name}. Monitoring incoming comments & DMs automatically.`,
+        text: `Published with ${draft.algorithmScore}/100 fit for ${group.name}. Monitoring incoming comments & replies automatically.`,
         sentiment: 'high-intent',
         replied: false,
       },
     ],
   }));
+}
+
+interface GuidedCoachmarkCardProps {
+  step: TourStep;
+  title: string;
+  body: string;
+  nextLabel?: string;
+  statusRunningLabel: string;
+  statusDoneLabel: string;
+  animDone: boolean;
+  autoPlay: boolean;
+  autoPlayCountdown: number | null;
+  arrowOffsetClass: string;
+  onToggleAutoPlay: (checked: boolean) => void;
+  onBack: () => void;
+  onNext: () => void;
+  onExit: () => void;
+  onSeeMessages: () => void;
+}
+
+function GuidedCoachmarkCard({
+  step,
+  title,
+  body,
+  nextLabel,
+  statusRunningLabel,
+  statusDoneLabel,
+  animDone,
+  autoPlay,
+  autoPlayCountdown,
+  arrowOffsetClass,
+  onToggleAutoPlay,
+  onBack,
+  onNext,
+  onExit,
+  onSeeMessages,
+}: GuidedCoachmarkCardProps) {
+  return (
+    <div
+      role="region"
+      aria-label={`Guided Demo Step ${step} of 5`}
+      className="relative z-10 mb-4 rounded-2xl border-2 border-[#0E6BB5] bg-white px-5 py-4 shadow-[0_14px_36px_rgba(14,107,181,0.16)]"
+    >
+      {/* Top Row: Step Pill + 5 Step Dots + Live Status + Auto-play + Exit */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center rounded-full bg-[#0E6BB5] px-2.5 py-0.5 text-[11.5px] font-bold tracking-tight text-white">
+            Step {step} of 5
+          </span>
+
+          {/* 5 Step Dots */}
+          <div className="flex items-center gap-1.5" aria-hidden="true">
+            {([1, 2, 3, 4, 5] as TourStep[]).map((dotStep) => {
+              const isCurrent = dotStep === step;
+              const isCompleted = dotStep < step;
+              return (
+                <span
+                  key={dotStep}
+                  className={`h-2 rounded-full transition-all duration-300 ${
+                    isCurrent
+                      ? 'w-5 bg-[#0E6BB5]'
+                      : isCompleted
+                        ? 'w-2 bg-[#22C55E]'
+                        : 'w-2 bg-[#D6E1EC]'
+                  }`}
+                />
+              );
+            })}
+          </div>
+
+          {/* Crisp Live Visual Indicator */}
+          {animDone ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF3] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#15803D]">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              <span>{statusDoneLabel}</span>
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#0E6BB5]">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-[#0E6BB5]" />
+              <span>{statusRunningLabel}</span>
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <label className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-2.5 py-1 text-[11.5px] font-medium text-[#4B5563] transition-colors hover:bg-[#F1F5F9]">
+            <input
+              type="checkbox"
+              checked={autoPlay}
+              onChange={(e) => onToggleAutoPlay(e.target.checked)}
+              className="h-3.5 w-3.5 cursor-pointer rounded accent-[#0E6BB5]"
+            />
+            <span>Auto-play</span>
+          </label>
+
+          <button
+            type="button"
+            onClick={onExit}
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium text-[#6F767E] transition-colors hover:bg-[#F3F4F6] hover:text-[#111111]"
+          >
+            <X className="h-3.5 w-3.5" />
+            <span>Exit</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Plain-English Title & 2 Short Everyday Sentences */}
+      <h3 className="mt-2.5 text-[17px] font-bold leading-snug tracking-tight text-[#111111]">
+        {title}
+      </h3>
+      <p className="mt-1 max-w-[780px] text-[13.5px] leading-relaxed text-[#4B5563]">
+        {body}
+      </p>
+
+      {/* Bottom Row: Back + Next / Finish Actions */}
+      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-[#F1F5F9] pt-3">
+        <div className="flex items-center gap-3">
+          {step > 1 ? (
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-[12.5px] font-medium text-[#111111] transition-colors hover:border-[#D0D4D9] hover:bg-[#F8F9FA]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back</span>
+            </button>
+          ) : (
+            <span className="text-[12px] text-[#6F767E]">
+              {autoPlay && animDone && autoPlayCountdown !== null
+                ? `Auto-advancing in ${autoPlayCountdown}s...`
+                : 'Paused at your pace — click Next whenever you’re ready.'}
+            </span>
+          )}
+
+          {step > 1 && step < 5 && autoPlay && animDone && autoPlayCountdown !== null && (
+            <span className="text-[12px] font-medium text-[#0E6BB5]">
+              Next step in {autoPlayCountdown}s...
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {step === 5 ? (
+            <>
+              <button
+                type="button"
+                onClick={onExit}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-4 py-2.5 text-[13px] font-medium text-[#111111] transition-colors hover:border-[#D0D4D9] hover:bg-[#F8F9FA]"
+              >
+                <span>Finish Tour</span>
+              </button>
+              <button
+                type="button"
+                onClick={onSeeMessages}
+                className="inline-flex items-center gap-2 rounded-full bg-[#1A1D1F] px-5 py-2.5 text-[13px] font-semibold text-white shadow-sm transition-all hover:bg-black active:scale-[0.98]"
+              >
+                <MessageSquare className="h-3.5 w-3.5" />
+                <span>See Who Replied in Messages →</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={onNext}
+              className="inline-flex items-center gap-2 rounded-full bg-[#1A1D1F] px-5 py-2.5 text-[13px] font-semibold text-white shadow-sm transition-all hover:bg-black active:scale-[0.98]"
+            >
+              <span>{nextLabel}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Crisp Downward CSS Triangle Pointer Arrow */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute -bottom-[11px] h-5 w-5 rotate-45 border-b-2 border-r-2 border-[#0E6BB5] bg-white ${arrowOffsetClass}`}
+      />
+    </div>
+  );
 }
 
 export function JobStudioView({
@@ -392,6 +451,7 @@ export function JobStudioView({
   onPublishDrafts,
   onNavigateActivity,
   onNavigateCandidates,
+  onNavigateTab,
 }: JobStudioViewProps) {
   const initialPreset =
     JOB_PRESETS.find((p) => p.id === activePresetId) || JOB_PRESETS[0];
@@ -421,10 +481,13 @@ export function JobStudioView({
   );
   const [showTrace, setShowTrace] = useState<boolean>(false);
 
-  // Autonomous Live AI Agent Director state
-  const [directorStatus, setDirectorStatus] = useState<DirectorStatus>('idle');
-  const [elapsedMs, setElapsedMs] = useState<number>(0);
-  const [speedMultiplier, setSpeedMultiplier] = useState<1 | 2>(1);
+  // Calm 5-Step Guided Walkthrough State (Auto-play OFF by default)
+  const [tourStep, setTourStep] = useState<TourStep | null>(null);
+  const [tourRunId, setTourRunId] = useState<number>(0);
+  const [stepElapsedMs, setStepElapsedMs] = useState<number>(0);
+  const [stepAnimDone, setStepAnimDone] = useState<boolean>(false);
+  const [autoPlay, setAutoPlay] = useState<boolean>(false);
+  const [autoPlayCountdown, setAutoPlayCountdown] = useState<number | null>(null);
 
   const [copiedPlatform, setCopiedPlatform] = useState<PlatformKey | null>(null);
   const [isPublishing, setIsPublishing] = useState<boolean>(false);
@@ -433,63 +496,75 @@ export function JobStudioView({
     roleTitle: string;
   } | null>(null);
 
-  // DOM section refs for smooth autonomous scrolling
-  const step1Ref = useRef<HTMLElement | null>(null);
-  const step2Ref = useRef<HTMLElement | null>(null);
-  const step3Ref = useRef<HTMLElement | null>(null);
-  const previewCardRef = useRef<HTMLDivElement | null>(null);
+  // Anchor refs (each wraps the Coachmark Callout + its highlighted section card)
+  const step1AnchorRef = useRef<HTMLDivElement | null>(null);
+  const step2AnchorRef = useRef<HTMLDivElement | null>(null);
+  const step3AnchorRef = useRef<HTMLDivElement | null>(null);
 
-  // Refs for deterministic timeline execution & de-duplication
+  // Stable refs for clean step execution & deduped Activity publishing
   const runTargetTextRef = useRef<string>(initialPreset.linkedInRawText);
   const runParsedRef = useRef<ParsedJobSummary>(initialParsed);
   const runDraftsRef = useRef<PlatformDraft[]>(initialDrafts);
   const runPresetIdRef = useRef<string>(activePresetId);
-  const runPublishedThisRunRef = useRef<Set<PlatformKey>>(new Set());
   const globalPublishedKeysRef = useRef<Set<string>>(new Set());
-  const loggedMilestonesRef = useRef<Set<string>>(new Set());
-  const scrolledMilestonesRef = useRef<Set<string>>(new Set());
   const lastTriggerRef = useRef<number>(automationTrigger);
   const lastPresetRef = useRef<string>(activePresetId);
-  const scrollTimerRef = useRef<number | null>(null);
 
-  const isDirectorActive =
-    directorStatus === 'running' || directorStatus === 'paused';
-
-  const clearScrollTimer = useCallback(() => {
-    if (scrollTimerRef.current !== null) {
-      window.clearTimeout(scrollTimerRef.current);
-      scrollTimerRef.current = null;
-    }
-  }, []);
+  const isTourActive = tourStep !== null;
 
   useEffect(() => {
     return () => {
-      clearScrollTimer();
       onAutomationStateChange(false);
     };
-  }, [clearScrollTimer, onAutomationStateChange]);
+  }, [onAutomationStateChange]);
 
-  const scrollSubmitBarIfNeeded = useCallback((forceCenter = false) => {
-    const container = previewCardRef.current;
-    if (!container) return;
-    const submitEl = container.querySelector<HTMLElement>(
-      '[data-live-submit-bar="true"]'
-    );
-    const target = submitEl || container;
-    const rect = target.getBoundingClientRect();
-    const safeBottom = window.innerHeight - 110;
-    const safeTop = 96;
-    if (forceCenter || rect.bottom > safeBottom || rect.top < safeTop) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }, []);
+  // Publish one or more platforms into Activity (deduped across replays)
+  const publishPlatformsDeduped = useCallback(
+    (platforms: PlatformKey[]) => {
+      const currentDrafts = runDraftsRef.current;
+      const currentParsed = runParsedRef.current;
+      const currentPresetId = runPresetIdRef.current;
+      const nowStamp = Date.now();
+      const newActivityPosts: ActivityPost[] = [];
 
-  // Stop the live agent cleanly and hand instant control back to Matt
-  const stopDirectorAndRestore = useCallback(
+      platforms.forEach((platform, idx) => {
+        const dedupeKey = `${currentPresetId}:${platform}`;
+        if (globalPublishedKeysRef.current.has(dedupeKey)) return;
+        const draftForPlatform = currentDrafts.find(
+          (d) => d.platform === platform
+        );
+        if (!draftForPlatform) return;
+        globalPublishedKeysRef.current.add(dedupeKey);
+        newActivityPosts.push(
+          ...buildActivityPostsForDraft(
+            draftForPlatform,
+            currentPresetId,
+            currentParsed.title,
+            nowStamp + idx
+          )
+        );
+      });
+
+      setDrafts((prev) =>
+        prev.map((d) =>
+          platforms.includes(d.platform) ? { ...d, status: 'published' } : d
+        )
+      );
+
+      if (newActivityPosts.length > 0) {
+        onPublishDrafts(newActivityPosts);
+      }
+    },
+    [onPublishDrafts]
+  );
+
+  // Exit guided walkthrough cleanly and restore full interactive mode
+  const exitGuidedTour = useCallback(
     (preserveBanner = false) => {
-      clearScrollTimer();
-      setDirectorStatus('idle');
-      setElapsedMs(0);
+      setTourStep(null);
+      setStepElapsedMs(0);
+      setStepAnimDone(false);
+      setAutoPlayCountdown(null);
       setRawLinkedInText(runTargetTextRef.current);
       setParsedJob(runParsedRef.current);
       setSteps((prev) => prev.map((s) => ({ ...s, status: 'completed' })));
@@ -498,19 +573,17 @@ export function JobStudioView({
       }
       onAutomationStateChange(false);
     },
-    [clearScrollTimer, onAutomationStateChange]
+    [onAutomationStateChange]
   );
 
-  // Launch the full ~95-second autonomous Live AI Agent Director
-  const startLiveAgentDirector = useCallback(
+  // Start the calm 5-Step Guided Walkthrough at Step 1
+  const startGuidedTour = useCallback(
     (sourceText: string, presetIdOverride?: string) => {
       const targetPresetId = presetIdOverride || activePresetId;
       const preset =
         JOB_PRESETS.find((p) => p.id === targetPresetId) || JOB_PRESETS[0];
       const effectiveText =
         sourceText.trim().length > 12 ? sourceText : preset.linkedInRawText;
-
-      clearScrollTimer();
 
       const nextParsed = parseLinkedInPost(effectiveText);
       const nextDrafts = generatePlatformDrafts(effectiveText, nextParsed);
@@ -524,16 +597,12 @@ export function JobStudioView({
       runParsedRef.current = nextParsed;
       runDraftsRef.current = nextDrafts;
       runPresetIdRef.current = targetPresetId;
-      runPublishedThisRunRef.current = new Set();
-      loggedMilestonesRef.current = new Set();
-      scrolledMilestonesRef.current = new Set();
 
       setPublishedBanner(null);
       setPostViewMode('preview');
       setActivePlatform('reddit');
-      setRawLinkedInText('');
       setParsedJob(nextParsed);
-      setDrafts(nextDrafts);
+      setDrafts(nextDrafts.map((d) => ({ ...d, status: 'ready' })));
       setSteps(
         INITIAL_STEPS.map((s, idx) => ({
           ...s,
@@ -541,270 +610,194 @@ export function JobStudioView({
           status: 'queued',
         }))
       );
-      setTraceLog([
-        {
-          id: `t-start-${Date.now()}`,
-          time: '00:00.00',
-          agent: 'orchestrator',
-          message: `Autonomous AI Agent started — reading Matt's LinkedIn post (${effectiveText.length} chars) for Trumbull, CT...`,
-        },
-      ]);
-
-      setElapsedMs(0);
-      setDirectorStatus('running');
+      setTraceLog(buildInitialTrace(nextParsed, nextDrafts));
+      setRawLinkedInText('');
+      setStepElapsedMs(0);
+      setStepAnimDone(false);
+      setAutoPlayCountdown(null);
+      setTourStep(1);
+      setTourRunId((n) => n + 1);
       onAutomationStateChange(true);
-
-      // Immediately smooth-scroll to Step 1 for Intake & Paste
-      scrolledMilestonesRef.current.add('step-a');
-      window.requestAnimationFrame(() => {
-        step1Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      });
     },
-    [activePresetId, clearScrollTimer, onAutomationStateChange]
+    [activePresetId, onAutomationStateChange]
   );
 
-  // Virtual clock ticker (50ms granularity scaled by 1x / 2x speed)
+  // Run the crisp 1.5s–3.2s visual animation for the active tour step, then pause calmly
   useEffect(() => {
-    if (directorStatus !== 'running') return;
+    if (tourStep === null) return;
 
-    let lastTick = performance.now();
-    const intervalId = window.setInterval(() => {
-      const now = performance.now();
-      const delta = Math.min(180, now - lastTick);
-      lastTick = now;
-
-      setElapsedMs((prev) => {
-        const next = prev + delta * speedMultiplier;
-        return next >= TOTAL_DEMO_MS ? TOTAL_DEMO_MS : next;
-      });
-    }, 50);
-
-    return () => window.clearInterval(intervalId);
-  }, [directorStatus, speedMultiplier]);
-
-  // Synchronize all UI state, typing progress, scrolling, and per-platform submissions to elapsedMs
-  useEffect(() => {
-    if (directorStatus !== 'running' && directorStatus !== 'paused') return;
-
+    const duration = STEP_DURATION_MS[tourStep];
     const fullText = runTargetTextRef.current;
-    const nextParsed = runParsedRef.current;
-    const nextDrafts = runDraftsRef.current;
-    const totalSelectedCount = nextDrafts.reduce(
+    const currentParsed = runParsedRef.current;
+    const totalSelectedCount = runDraftsRef.current.reduce(
       (sum, d) => sum + d.groups.filter((g) => g.selected).length,
       0
     );
 
-    // 1. Step A: Stream LinkedIn post into textarea (0 -> 7.2s, hold -> 8s)
-    if (elapsedMs < STEP_A_END_MS) {
-      const streamProgress = Math.min(1, elapsedMs / 7_200);
-      const nextSlice = fullText.slice(
-        0,
-        Math.floor(fullText.length * streamProgress)
+    setStepElapsedMs(0);
+    setStepAnimDone(false);
+    setAutoPlayCountdown(null);
+
+    // Prepare crisp starting visual state for this step
+    if (tourStep === 1) {
+      setRawLinkedInText('');
+      setSteps((prev) => prev.map((s) => ({ ...s, status: 'queued' })));
+      setDrafts((prev) => prev.map((d) => ({ ...d, status: 'ready' })));
+      setPublishedBanner(null);
+    } else if (tourStep === 2) {
+      setRawLinkedInText(fullText);
+      setSteps((prev) => prev.map((s) => ({ ...s, status: 'queued' })));
+      setDrafts((prev) => prev.map((d) => ({ ...d, status: 'ready' })));
+      setPublishedBanner(null);
+    } else if (tourStep === 3) {
+      setRawLinkedInText(fullText);
+      setSteps((prev) => prev.map((s) => ({ ...s, status: 'completed' })));
+      setPostViewMode('preview');
+      setActivePlatform('reddit');
+      setDrafts((prev) => prev.map((d) => ({ ...d, status: 'ready' })));
+      setPublishedBanner(null);
+    } else if (tourStep === 4) {
+      setRawLinkedInText(fullText);
+      setSteps((prev) => prev.map((s) => ({ ...s, status: 'completed' })));
+      setPostViewMode('preview');
+      setActivePlatform('facebook');
+      publishPlatformsDeduped(['reddit']);
+      setDrafts((prev) =>
+        prev.map((d) => ({
+          ...d,
+          status: d.platform === 'reddit' ? 'published' : 'ready',
+        }))
       );
-      setRawLinkedInText(nextSlice);
-    } else {
-      setRawLinkedInText((prev) => (prev === fullText ? prev : fullText));
+      setPublishedBanner(null);
+    } else if (tourStep === 5) {
+      setRawLinkedInText(fullText);
+      setSteps((prev) => prev.map((s) => ({ ...s, status: 'completed' })));
+      setPostViewMode('preview');
+      setActivePlatform('indeed');
+      publishPlatformsDeduped(['reddit', 'facebook']);
+      setDrafts((prev) =>
+        prev.map((d) => ({
+          ...d,
+          status:
+            d.platform === 'reddit' || d.platform === 'facebook'
+              ? 'published'
+              : 'ready',
+        }))
+      );
     }
 
-    // 2. Step B: 5-Stage Agent Stepper (8s -> 23s, 3s each)
-    if (elapsedMs >= STEP_A_END_MS && !scrolledMilestonesRef.current.has('step-b')) {
-      scrolledMilestonesRef.current.add('step-b');
-      step2Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-
-    const agentTraceMessages: { agent: string; message: string }[] = [
-      {
-        agent: 'parse-role',
-        message: `Extracted ${nextParsed.licenses.join(' / ')} · ${nextParsed.payRange} for "${nextParsed.title}"`,
-      },
-      {
-        agent: 'find-ct-groups',
-        message: `Located ${totalSelectedCount} verified Fairfield County groups within 25 min of 383 Unity Rd`,
-      },
-      {
-        agent: 'write-copy',
-        message: `Tailored algorithm keywords & native copy for Reddit, Facebook, Indeed, LinkedIn & CT boards`,
-      },
-      {
-        agent: 'build-questions',
-        message: `Pinned ${nextParsed.screeningQuestions.length} CT license & commute screening questions to every inbox thread`,
-      },
-      {
-        agent: 'match-techs',
-        message: `Cross-checked Fairfield County commute & retention signals — launching autonomous posting`,
-      },
-    ];
-
-    setSteps((prev) => {
-      let changed = false;
-      const updated = prev.map((step, idx) => {
-        const agentStart = STEP_A_END_MS + idx * AGENT_STEP_MS;
-        const agentEnd = agentStart + AGENT_STEP_MS;
-        let nextStatus: StageStatus = 'queued';
-        if (elapsedMs >= agentEnd) {
-          nextStatus = 'completed';
-        } else if (elapsedMs >= agentStart) {
-          nextStatus = 'running';
-        }
-        if (step.status !== nextStatus) {
-          changed = true;
-          return { ...step, status: nextStatus };
-        }
-        return step;
-      });
-      return changed ? updated : prev;
+    // Smooth-scroll ONCE to frame the Coachmark Callout + its highlighted card
+    const rafId = window.requestAnimationFrame(() => {
+      const anchorEl =
+        tourStep === 1
+          ? step1AnchorRef.current
+          : tourStep === 2
+            ? step2AnchorRef.current
+            : step3AnchorRef.current;
+      anchorEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
-    agentTraceMessages.forEach((entry, idx) => {
-      const agentEnd = STEP_A_END_MS + (idx + 1) * AGENT_STEP_MS;
-      const key = `agent-done-${idx}`;
-      if (elapsedMs >= agentEnd && !loggedMilestonesRef.current.has(key)) {
-        loggedMilestonesRef.current.add(key);
-        setTraceLog((prev) => [
-          ...prev,
-          {
-            id: `${key}-${Date.now()}`,
-            time: formatTraceTime(agentEnd),
-            agent: entry.agent,
-            message: entry.message,
-          },
-        ]);
-      }
-    });
+    const startTime = performance.now();
+    let submittedFired = false;
 
-    // 3. Step C: Autonomous Multi-Platform Typing & Submitting (23s -> 93s)
-    if (elapsedMs >= STEP_B_END_MS) {
-      if (!scrolledMilestonesRef.current.has('step-c-enter')) {
-        scrolledMilestonesRef.current.add('step-c-enter');
-        setPostViewMode('preview');
-        step3Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+    const intervalId = window.setInterval(() => {
+      const elapsed = Math.min(duration, performance.now() - startTime);
+      setStepElapsedMs(elapsed);
 
-      const platformOffsetMs = elapsedMs - STEP_B_END_MS;
-      const currentPlatformIdx = Math.min(
-        PLATFORM_ORDER.length - 1,
-        Math.floor(platformOffsetMs / PLATFORM_SLOT_MS)
-      );
-      const currentPlatform = PLATFORM_ORDER[currentPlatformIdx];
-      const slotElapsed = platformOffsetMs - currentPlatformIdx * PLATFORM_SLOT_MS;
-
-      setActivePlatform((prev) =>
-        prev === currentPlatform ? prev : currentPlatform
-      );
-
-      // Smoothly frame the platform preview card when entering each platform
-      const startScrollKey = `platform-start-${currentPlatformIdx}`;
-      if (!scrolledMilestonesRef.current.has(startScrollKey)) {
-        scrolledMilestonesRef.current.add(startScrollKey);
-        clearScrollTimer();
-        scrollTimerRef.current = window.setTimeout(
-          () => {
-            previewCardRef.current?.scrollIntoView({
-              behavior: 'smooth',
-              block: 'start',
-            });
-          },
-          currentPlatformIdx === 0 ? 450 : 120
+      if (tourStep === 1) {
+        const progress = Math.min(1, elapsed / (duration - 120));
+        setRawLinkedInText(
+          fullText.slice(0, Math.floor(fullText.length * progress))
         );
+      } else if (tourStep === 2) {
+        const slot = duration / 5;
+        setSteps((prev) =>
+          prev.map((s, idx) => {
+            const start = idx * slot;
+            const end = start + slot * 0.85;
+            const nextStatus: StageStatus =
+              elapsed >= end
+                ? 'completed'
+                : elapsed >= start
+                  ? 'running'
+                  : 'queued';
+            return s.status === nextStatus ? s : { ...s, status: nextStatus };
+          })
+        );
+      } else if (tourStep === 3 && elapsed >= 2_900 && !submittedFired) {
+        submittedFired = true;
+        publishPlatformsDeduped(['reddit']);
+      } else if (tourStep === 4 && elapsed >= 2_900 && !submittedFired) {
+        submittedFired = true;
+        publishPlatformsDeduped(['facebook']);
+      } else if (tourStep === 5 && elapsed >= 1_850 && !submittedFired) {
+        submittedFired = true;
+        publishPlatformsDeduped(['indeed', 'linkedin', 'local']);
+        setPublishedBanner({
+          count: totalSelectedCount,
+          roleTitle: currentParsed.title,
+        });
       }
 
-      // Gentle mid-body scroll nudge so typing caret stays comfortably visible
-      const midBodyKey = `platform-mid-${currentPlatformIdx}`;
-      if (
-        slotElapsed >= 6_200 &&
-        slotElapsed < BODY_PHASE_END_MS &&
-        !scrolledMilestonesRef.current.has(midBodyKey)
-      ) {
-        scrolledMilestonesRef.current.add(midBodyKey);
-        scrollSubmitBarIfNeeded(false);
-      }
-
-      // Ensure Submit button is clearly centered right before clicking Submit
-      const submitScrollKey = `platform-submit-${currentPlatformIdx}`;
-      if (
-        slotElapsed >= BODY_PHASE_END_MS - 200 &&
-        !scrolledMilestonesRef.current.has(submitScrollKey)
-      ) {
-        scrolledMilestonesRef.current.add(submitScrollKey);
-        scrollSubmitBarIfNeeded(true);
-      }
-
-      // Publish each platform live at the exact moment clicking-submit completes
-      PLATFORM_ORDER.forEach((platform, idx) => {
-        const submitDoneAt =
-          STEP_B_END_MS + idx * PLATFORM_SLOT_MS + SUBMIT_CLICK_END_MS;
-        if (
-          elapsedMs >= submitDoneAt &&
-          !runPublishedThisRunRef.current.has(platform)
-        ) {
-          runPublishedThisRunRef.current.add(platform);
-
-          // Mark draft as published in Studio UI
-          setDrafts((prev) =>
-            prev.map((d) =>
-              d.platform === platform ? { ...d, status: 'published' } : d
-            )
-          );
-
-          const draftForPlatform = nextDrafts.find(
-            (d) => d.platform === platform
-          );
-          const dedupeKey = `${runPresetIdRef.current}:${platform}`;
-          if (draftForPlatform && !globalPublishedKeysRef.current.has(dedupeKey)) {
-            globalPublishedKeysRef.current.add(dedupeKey);
-            const newPosts = buildActivityPostsForDraft(
-              draftForPlatform,
-              runPresetIdRef.current,
-              nextParsed.title,
-              Date.now() + idx
-            );
-            if (newPosts.length > 0) {
-              onPublishDrafts(newPosts);
-            }
-          }
-
-          const traceKey = `platform-pub-${platform}`;
-          if (!loggedMilestonesRef.current.has(traceKey)) {
-            loggedMilestonesRef.current.add(traceKey);
-            const selectedForPlat = draftForPlatform
-              ? draftForPlatform.groups.filter((g) => g.selected).length
-              : 1;
-            setTraceLog((prev) => [
-              ...prev,
-              {
-                id: `${traceKey}-${Date.now()}`,
-                time: formatTraceTime(submitDoneAt),
-                agent: `post-${platform}`,
-                message: `Submitted & Live on ${draftForPlatform?.platformLabel || platform} (${selectedForPlat} CT target${selectedForPlat === 1 ? '' : 's'})`,
-              },
-            ]);
-          }
+      if (elapsed >= duration) {
+        window.clearInterval(intervalId);
+        if (tourStep === 1) {
+          setRawLinkedInText(fullText);
+        } else if (tourStep === 2) {
+          setSteps((prev) => prev.map((s) => ({ ...s, status: 'completed' })));
+        } else if (tourStep === 3 && !submittedFired) {
+          submittedFired = true;
+          publishPlatformsDeduped(['reddit']);
+        } else if (tourStep === 4 && !submittedFired) {
+          submittedFired = true;
+          publishPlatformsDeduped(['facebook']);
+        } else if (tourStep === 5 && !submittedFired) {
+          submittedFired = true;
+          publishPlatformsDeduped(['indeed', 'linkedin', 'local']);
+          setPublishedBanner({
+            count: totalSelectedCount,
+            roleTitle: currentParsed.title,
+          });
         }
-      });
+        setStepAnimDone(true);
+      }
+    }, 33);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearInterval(intervalId);
+    };
+  }, [tourStep, tourRunId, publishPlatformsDeduped]);
+
+  // Optional gentle Auto-play (OFF by default; waits 6 full seconds after step animation finishes)
+  useEffect(() => {
+    if (!autoPlay || !stepAnimDone || tourStep === null || tourStep >= 5) {
+      setAutoPlayCountdown(null);
+      return;
     }
 
-    // 4. Step D: Completion Summary (~93s -> 95s)
-    if (elapsedMs >= STEP_C_END_MS) {
-      setPublishedBanner({
-        count: totalSelectedCount,
-        roleTitle: nextParsed.title,
-      });
-    }
+    let remaining = AUTO_PLAY_WAIT_SECONDS;
+    setAutoPlayCountdown(remaining);
 
-    if (elapsedMs >= TOTAL_DEMO_MS) {
-      setDirectorStatus('completed');
-      onAutomationStateChange(false);
-    }
-  }, [
-    clearScrollTimer,
-    directorStatus,
-    elapsedMs,
-    onAutomationStateChange,
-    onPublishDrafts,
-    scrollSubmitBarIfNeeded,
-  ]);
+    const countdownId = window.setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        window.clearInterval(countdownId);
+        setAutoPlayCountdown(null);
+        setTourStep((prev) =>
+          prev !== null && prev < 5 ? ((prev + 1) as TourStep) : prev
+        );
+      } else {
+        setAutoPlayCountdown(remaining);
+      }
+    }, 1_000);
 
-  // React to pending automation runs triggered from Dashboard or Top Header "Run Demo"
+    return () => {
+      window.clearInterval(countdownId);
+    };
+  }, [autoPlay, stepAnimDone, tourStep]);
+
+  // React to pending Run Demo triggered from Dashboard or Top Header
   useEffect(() => {
     if (pendingAutomationRun) {
       onConsumeAutomationRun?.();
@@ -812,14 +805,14 @@ export function JobStudioView({
       lastPresetRef.current = activePresetId;
       const preset =
         JOB_PRESETS.find((p) => p.id === activePresetId) || JOB_PRESETS[0];
-      startLiveAgentDirector(preset.linkedInRawText, preset.id);
+      startGuidedTour(preset.linkedInRawText, preset.id);
     }
   }, [
     pendingAutomationRun,
     onConsumeAutomationRun,
     automationTrigger,
     activePresetId,
-    startLiveAgentDirector,
+    startGuidedTour,
   ]);
 
   // React to top header "Run Demo" trigger when already mounted on Post Jobs
@@ -832,24 +825,20 @@ export function JobStudioView({
         rawLinkedInText.trim().length > 20
           ? rawLinkedInText
           : preset.linkedInRawText;
-      startLiveAgentDirector(textToUse, preset.id);
+      startGuidedTour(textToUse, preset.id);
     }
-  }, [
-    automationTrigger,
-    activePresetId,
-    rawLinkedInText,
-    startLiveAgentDirector,
-  ]);
+  }, [automationTrigger, activePresetId, rawLinkedInText, startGuidedTour]);
 
-  // React to manual sample preset clicks inside Step 1 (instant responsive switch without hijacking scroll)
+  // React to manual sample preset clicks inside Step 1
   useEffect(() => {
     if (activePresetId !== lastPresetRef.current) {
       lastPresetRef.current = activePresetId;
       const preset = JOB_PRESETS.find((p) => p.id === activePresetId);
       if (preset) {
-        clearScrollTimer();
-        setDirectorStatus('idle');
-        setElapsedMs(0);
+        setTourStep(null);
+        setStepElapsedMs(0);
+        setStepAnimDone(false);
+        setAutoPlayCountdown(null);
         onAutomationStateChange(false);
 
         const nextParsed = parseLinkedInPost(preset.linkedInRawText);
@@ -870,32 +859,44 @@ export function JobStudioView({
         setPublishedBanner(null);
       }
     }
-  }, [activePresetId, clearScrollTimer, onAutomationStateChange]);
+  }, [activePresetId, onAutomationStateChange]);
 
-  const handleSkipStep = () => {
-    if (!isDirectorActive) return;
-    const nextMilestone = SKIP_MILESTONES_MS.find((m) => m > elapsedMs + 150);
-    if (nextMilestone !== undefined) {
-      setElapsedMs(nextMilestone);
-      if (directorStatus === 'paused') {
-        setDirectorStatus('running');
-      }
+  const handleGoNextStep = () => {
+    if (tourStep === null) return;
+    if (tourStep < 5) {
+      setTourStep((tourStep + 1) as TourStep);
     } else {
-      setElapsedMs(TOTAL_DEMO_MS);
+      exitGuidedTour(true);
     }
   };
 
-  const handleTogglePause = () => {
-    if (directorStatus === 'running') {
-      setDirectorStatus('paused');
-    } else if (directorStatus === 'paused') {
-      setDirectorStatus('running');
+  const handleGoBackStep = () => {
+    if (tourStep === null || tourStep <= 1) return;
+    setTourStep((tourStep - 1) as TourStep);
+  };
+
+  const handleNavigateMessagesClick = () => {
+    exitGuidedTour(true);
+    if (onNavigateTab) {
+      onNavigateTab('messages');
+      return;
     }
+    const navButtons = Array.from(
+      document.querySelectorAll('nav[aria-label="Main navigation"] button')
+    );
+    const msgBtn = navButtons.find((btn) =>
+      btn.textContent?.toLowerCase().includes('messages')
+    ) as HTMLButtonElement | undefined;
+    msgBtn?.click();
   };
 
   const handleNavigateCandidatesClick = () => {
     if (onNavigateCandidates) {
       onNavigateCandidates();
+      return;
+    }
+    if (onNavigateTab) {
+      onNavigateTab('candidates');
       return;
     }
     const navButtons = Array.from(
@@ -908,22 +909,23 @@ export function JobStudioView({
   };
 
   const handleManualPlatformSelect = (platform: PlatformKey) => {
-    if (isDirectorActive) {
-      stopDirectorAndRestore(true);
+    // On Step 5, allow Matt to freely click through all 5 live tabs without closing the completion callout
+    if (isTourActive && tourStep !== 5) {
+      exitGuidedTour(true);
     }
     setActivePlatform(platform);
   };
 
   const handleManualViewModeChange = (mode: 'preview' | 'edit') => {
-    if (isDirectorActive) {
-      stopDirectorAndRestore(true);
+    if (isTourActive) {
+      exitGuidedTour(true);
     }
     setPostViewMode(mode);
   };
 
   const handleTextareaFocusOrClick = () => {
-    if (isDirectorActive) {
-      stopDirectorAndRestore(true);
+    if (isTourActive) {
+      exitGuidedTour(true);
       return;
     }
     if (!demoMode) return;
@@ -1001,8 +1003,8 @@ export function JobStudioView({
 
   const handlePublishSelected = () => {
     if (totalSelectedGroups === 0 || isPublishing) return;
-    if (isDirectorActive) {
-      stopDirectorAndRestore(true);
+    if (isTourActive) {
+      exitGuidedTour(true);
     }
     setIsPublishing(true);
 
@@ -1048,132 +1050,144 @@ export function JobStudioView({
   const activeDraft =
     drafts.find((d) => d.platform === activePlatform) || drafts[0];
 
-  // Derive liveAgentState for the currently displayed PlatformPostMockup
+  // Derive crisp live typing & submit state inside PlatformPostMockup for Steps 3, 4, and 5
   const liveAgentState: LiveAgentState | undefined = useMemo(() => {
-    if (!isDirectorActive) return undefined;
-    if (elapsedMs < STEP_B_END_MS) return undefined;
-
-    if (elapsedMs >= STEP_C_END_MS) {
+    if (tourStep === 3 && activePlatform === 'reddit') {
+      const badge = getAlgorithmKeywordBadge('reddit', parsedJob);
+      if (stepElapsedMs < 700) {
+        return {
+          active: true,
+          stage: 'typing-headline',
+          headlineProgress: Math.max(0.05, stepElapsedMs / 700),
+          bodyProgress: 0,
+          algorithmKeywordBadge: badge,
+        };
+      }
+      if (stepElapsedMs < 2_300) {
+        return {
+          active: true,
+          stage: 'typing-body',
+          headlineProgress: 1,
+          bodyProgress: Math.max(0.03, (stepElapsedMs - 700) / 1_600),
+          algorithmKeywordBadge: badge,
+        };
+      }
+      if (stepElapsedMs < 2_900) {
+        return {
+          active: true,
+          stage: 'clicking-submit',
+          headlineProgress: 1,
+          bodyProgress: 1,
+          algorithmKeywordBadge: badge,
+        };
+      }
       return {
         active: true,
         stage: 'submitted',
         headlineProgress: 1,
         bodyProgress: 1,
-        algorithmKeywordBadge: getAlgorithmKeywordBadge(
-          activePlatform,
-          parsedJob
-        ),
-      };
-    }
-
-    const platformOffsetMs = elapsedMs - STEP_B_END_MS;
-    const currentIdx = Math.min(
-      PLATFORM_ORDER.length - 1,
-      Math.floor(platformOffsetMs / PLATFORM_SLOT_MS)
-    );
-    const currentPlatform = PLATFORM_ORDER[currentIdx];
-
-    if (activePlatform !== currentPlatform) {
-      return undefined;
-    }
-
-    const slotElapsed = platformOffsetMs - currentIdx * PLATFORM_SLOT_MS;
-    const badge = getAlgorithmKeywordBadge(currentPlatform, parsedJob);
-
-    if (slotElapsed < HEADLINE_PHASE_MS) {
-      return {
-        active: true,
-        stage: 'typing-headline',
-        headlineProgress: Math.max(0.02, slotElapsed / HEADLINE_PHASE_MS),
-        bodyProgress: 0,
         algorithmKeywordBadge: badge,
       };
     }
 
-    if (slotElapsed < BODY_PHASE_END_MS) {
-      const bodyElapsed = slotElapsed - HEADLINE_PHASE_MS;
-      const bodyDur = BODY_PHASE_END_MS - HEADLINE_PHASE_MS;
+    if (tourStep === 4 && activePlatform === 'facebook') {
+      const badge = getAlgorithmKeywordBadge('facebook', parsedJob);
+      if (stepElapsedMs < 650) {
+        return {
+          active: true,
+          stage: 'typing-headline',
+          headlineProgress: Math.max(0.05, stepElapsedMs / 650),
+          bodyProgress: 0,
+          algorithmKeywordBadge: badge,
+        };
+      }
+      if (stepElapsedMs < 2_300) {
+        return {
+          active: true,
+          stage: 'typing-body',
+          headlineProgress: 1,
+          bodyProgress: Math.max(0.03, (stepElapsedMs - 650) / 1_650),
+          algorithmKeywordBadge: badge,
+        };
+      }
+      if (stepElapsedMs < 2_900) {
+        return {
+          active: true,
+          stage: 'clicking-submit',
+          headlineProgress: 1,
+          bodyProgress: 1,
+          algorithmKeywordBadge: badge,
+        };
+      }
       return {
         active: true,
-        stage: 'typing-body',
-        headlineProgress: 1,
-        bodyProgress: Math.max(0.01, bodyElapsed / bodyDur),
-        algorithmKeywordBadge: badge,
-      };
-    }
-
-    if (slotElapsed < SUBMIT_CLICK_END_MS) {
-      return {
-        active: true,
-        stage: 'clicking-submit',
+        stage: 'submitted',
         headlineProgress: 1,
         bodyProgress: 1,
         algorithmKeywordBadge: badge,
       };
     }
 
-    return {
-      active: true,
-      stage: 'submitted',
-      headlineProgress: 1,
-      bodyProgress: 1,
-      algorithmKeywordBadge: badge,
-    };
-  }, [activePlatform, elapsedMs, isDirectorActive, parsedJob]);
-
-  // Derive clear real-time narration for the Floating Bento Director Bar
-  const directorNarration = useMemo(() => {
-    if (directorStatus === 'completed' || elapsedMs >= STEP_C_END_MS) {
-      return `All 5 Platforms Posted Across ${totalSelectedGroups} CT Groups (1:35)`;
+    if (tourStep === 5) {
+      const badge = getAlgorithmKeywordBadge(activePlatform, parsedJob);
+      if (activePlatform === 'indeed') {
+        if (stepElapsedMs < 500) {
+          return {
+            active: true,
+            stage: 'typing-headline',
+            headlineProgress: Math.max(0.08, stepElapsedMs / 500),
+            bodyProgress: 0,
+            algorithmKeywordBadge: badge,
+          };
+        }
+        if (stepElapsedMs < 1_350) {
+          return {
+            active: true,
+            stage: 'typing-body',
+            headlineProgress: 1,
+            bodyProgress: Math.max(0.05, (stepElapsedMs - 500) / 850),
+            algorithmKeywordBadge: badge,
+          };
+        }
+        if (stepElapsedMs < 1_850) {
+          return {
+            active: true,
+            stage: 'clicking-submit',
+            headlineProgress: 1,
+            bodyProgress: 1,
+            algorithmKeywordBadge: badge,
+          };
+        }
+      }
+      return {
+        active: true,
+        stage: 'submitted',
+        headlineProgress: 1,
+        bodyProgress: 1,
+        algorithmKeywordBadge: badge,
+      };
     }
-    if (elapsedMs < STEP_A_END_MS) {
-      return "AI Agent reading Matt's LinkedIn job post for Trumbull, CT...";
-    }
-    if (elapsedMs < STEP_B_END_MS) {
-      const agentIdx = Math.min(
-        4,
-        Math.floor((elapsedMs - STEP_A_END_MS) / AGENT_STEP_MS)
-      );
-      const step = steps[agentIdx];
-      return step
-        ? `Agent ${agentIdx + 1}/5 (${step.label}): ${step.runningNote}`
-        : 'Analyzing role & matching Fairfield County trade groups...';
-    }
 
-    const platformOffsetMs = elapsedMs - STEP_B_END_MS;
-    const currentIdx = Math.min(
-      PLATFORM_ORDER.length - 1,
-      Math.floor(platformOffsetMs / PLATFORM_SLOT_MS)
-    );
-    const currentPlatform = PLATFORM_ORDER[currentIdx];
-    const slotElapsed = platformOffsetMs - currentIdx * PLATFORM_SLOT_MS;
-    const stage: LiveAgentState['stage'] =
-      slotElapsed < HEADLINE_PHASE_MS
-        ? 'typing-headline'
-        : slotElapsed < BODY_PHASE_END_MS
-          ? 'typing-body'
-          : slotElapsed < SUBMIT_CLICK_END_MS
-            ? 'clicking-submit'
-            : 'submitted';
-    const currentDraft = drafts.find((d) => d.platform === currentPlatform);
-    return getPlatformNarration(currentPlatform, currentIdx, stage, currentDraft);
-  }, [directorStatus, drafts, elapsedMs, steps, totalSelectedGroups]);
+    return undefined;
+  }, [activePlatform, parsedJob, stepElapsedMs, tourStep]);
 
-  const runningStep = steps.find((s) => s.status === 'running');
+  const payClean = formatPayCompact(parsedJob.payRange);
+  const primaryLicense = parsedJob.licenses[0] || 'CT S-2';
   const licenseSummary = parsedJob.licenses.slice(0, 2).join('/');
-  const liveStatusLine = isDirectorActive
-    ? elapsedMs < STEP_A_END_MS
-      ? "Reading Matt's LinkedIn job post for Trumbull, CT..."
-      : runningStep
-        ? runningStep.runningNote
-        : directorNarration
-    : `Found ${licenseSummary} + ${parsedJob.payRange} · Matched ${totalSelectedGroups} real CT groups · Ready to post`;
+  const runningStep = steps.find((s) => s.status === 'running');
 
-  const progressPct = Math.min(100, (elapsedMs / TOTAL_DEMO_MS) * 100);
-  const showFloatingDirectorBar = directorStatus !== 'idle';
+  const liveStatusLine =
+    tourStep === 1
+      ? 'Waiting for your job post in Step 1...'
+      : tourStep === 2 && runningStep
+        ? runningStep.runningNote
+        : `Found ${licenseSummary} + ${payClean} · Matched ${totalSelectedGroups} real CT groups · Ready to post`;
+
+  const spotlightRingClass =
+    'border-[#0E6BB5] ring-2 ring-[#0E6BB5]/40 shadow-[0_0_0_6px_rgba(14,107,181,0.08)]';
 
   return (
-    <div className={`space-y-5 ${showFloatingDirectorBar ? 'pb-24' : ''}`}>
+    <div className="space-y-5">
       {/* Compact Notion Editorial Header Strip */}
       <section className="overflow-hidden rounded-[24px] border border-[#EFEFEF] bg-white px-6 py-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
@@ -1186,9 +1200,9 @@ export function JobStudioView({
               Turn one LinkedIn job ad into native local CT posts
             </h2>
             <p className="max-w-[580px] text-[13px] leading-relaxed text-[#6F767E]">
-              Paste your job post once—5 AI agents extract CT licenses, map real
-              Trumbull &amp; Shelton groups, type every native post live, and hit
-              submit automatically.
+              Paste your job post once—we find local Trumbull &amp; Shelton
+              groups, rewrite each post to fit the site, and gather every reply
+              so you decide who to interview.
             </p>
           </div>
           <img
@@ -1199,222 +1213,267 @@ export function JobStudioView({
         </div>
       </section>
 
-      {/* STEP 1: Paste LinkedIn Job Post */}
-      <section
-        ref={step1Ref}
-        className={`scroll-mt-24 rounded-[24px] border bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.03)] transition-all ${
-          isDirectorActive && elapsedMs < STEP_A_END_MS
-            ? 'border-emerald-300 ring-2 ring-emerald-500/15'
-            : 'border-[#EFEFEF]'
-        }`}
-      >
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-[16px] font-semibold tracking-tight text-[#111111]">
-              1. Paste a LinkedIn job post
-            </h2>
-            {isDirectorActive && elapsedMs < STEP_A_END_MS && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF3] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#15803D]">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-                <span>AI reading job post...</span>
-              </span>
-            )}
-          </div>
+      {/* STEP 1 ANCHOR: Coachmark Step 1 + Paste LinkedIn Job Post */}
+      <div ref={step1AnchorRef} className="scroll-mt-20">
+        {tourStep === 1 && (
+          <GuidedCoachmarkCard
+            step={1}
+            title="1. You only paste your job post once"
+            body="Drop in the same LinkedIn or Indeed job listing you already have. You never have to rewrite it five different times by hand."
+            nextLabel="Next: See It Find CT Groups →"
+            statusRunningLabel="Pasting your job post..."
+            statusDoneLabel="Job post filled in"
+            animDone={stepAnimDone}
+            autoPlay={autoPlay}
+            autoPlayCountdown={autoPlayCountdown}
+            arrowOffsetClass="left-12 sm:left-16"
+            onToggleAutoPlay={setAutoPlay}
+            onBack={handleGoBackStep}
+            onNext={handleGoNextStep}
+            onExit={() => exitGuidedTour(false)}
+            onSeeMessages={handleNavigateMessagesClick}
+          />
+        )}
 
-          <div className="flex flex-wrap items-center gap-1.5 text-[12.5px]">
-            <span className="mr-1 text-[#6F767E]">Try sample:</span>
-            {JOB_PRESETS.map((preset) => {
-              const isSelected = activePresetId === preset.id;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => onSelectPreset(preset.id)}
-                  className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-all ${
-                    isSelected
-                      ? 'bg-[#1A1D1F] text-white shadow-sm'
-                      : 'border border-[#E5E7EB] bg-white text-[#6F767E] hover:border-[#D0D4D9] hover:text-[#111111]'
+        <section
+          className={`rounded-[24px] border bg-white p-6 transition-all duration-300 ${
+            tourStep === 1
+              ? spotlightRingClass
+              : 'border-[#EFEFEF] shadow-[0_2px_12px_rgba(15,23,42,0.03)]'
+          }`}
+        >
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <h2 className="text-[16px] font-semibold tracking-tight text-[#111111]">
+                1. Paste a LinkedIn job post
+              </h2>
+              {tourStep === 1 && (
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${
+                    stepAnimDone
+                      ? 'bg-[#ECFDF3] text-[#15803D]'
+                      : 'bg-[#EFF6FF] text-[#0E6BB5]'
                   }`}
                 >
-                  {SAMPLE_LABELS[preset.id] || preset.title}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <textarea
-          id="linkedin-jd-input"
-          rows={5}
-          value={rawLinkedInText}
-          onFocus={handleTextareaFocusOrClick}
-          onClick={handleTextareaFocusOrClick}
-          onPaste={(e) => {
-            const pasted = e.clipboardData.getData('text');
-            if (pasted && pasted.trim().length > 20) {
-              window.setTimeout(() => startLiveAgentDirector(pasted), 60);
-            }
-          }}
-          onChange={(e) => {
-            if (isDirectorActive) {
-              stopDirectorAndRestore(true);
-            }
-            setRawLinkedInText(e.target.value);
-          }}
-          placeholder="Paste a LinkedIn job post here — or pick a sample above to watch the AI Agent work live."
-          className="w-full rounded-[18px] border border-[#EBEBEB] bg-[#F8F8F8] px-4 py-3.5 text-[13.5px] leading-relaxed text-[#111111] placeholder:text-[#8C939B] transition-colors focus:border-[#1A1D1F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-black/5"
-        />
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#F6F6F6] px-3.5 py-1.5 text-[12.5px] font-medium text-[#6F767E]">
-            <MapPin className="h-3.5 w-3.5 text-[#6F767E]" />
-            <span>Trumbull, CT · 25 mi radius</span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => startLiveAgentDirector(rawLinkedInText)}
-            disabled={isDirectorActive}
-            className="inline-flex items-center gap-2 rounded-full bg-[#1A1D1F] px-5 py-2.5 text-[13.5px] font-medium text-white shadow-sm transition-all hover:bg-black active:scale-[0.98] disabled:cursor-wait disabled:opacity-75"
-          >
-            {isDirectorActive ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
-                <span>AI Agent Working Live...</span>
-              </>
-            ) : (
-              <>
-                <Play className="h-3.5 w-3.5 fill-current" />
-                <span>Watch Live AI Agent (~1:35)</span>
-              </>
-            )}
-          </button>
-        </div>
-      </section>
-
-      {/* STEP 2: Clean Visual Backend Agent Stepper */}
-      <section
-        ref={step2Ref}
-        className={`scroll-mt-24 rounded-[24px] border bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.03)] transition-all ${
-          isDirectorActive &&
-          elapsedMs >= STEP_A_END_MS &&
-          elapsedMs < STEP_B_END_MS
-            ? 'border-emerald-300 ring-2 ring-emerald-500/15'
-            : 'border-[#EFEFEF]'
-        }`}
-      >
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[16px] font-semibold tracking-tight text-[#111111]">
-            2. AI Agent Progress
-          </h2>
-
-          <button
-            type="button"
-            onClick={() => setShowTrace((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#EBEBEB] bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#6F767E] transition-colors hover:border-[#D5D8DC] hover:text-[#111111]"
-          >
-            <span>{showTrace ? 'Hide agent trace' : 'Show agent trace'}</span>
-            {showTrace ? (
-              <ChevronUp className="h-3.5 w-3.5" />
-            ) : (
-              <ChevronDown className="h-3.5 w-3.5" />
-            )}
-          </button>
-        </div>
-
-        {/* 5-Step Horizontal Progress Line */}
-        <div className="mt-5 overflow-x-auto pb-1">
-          <div className="flex min-w-[600px] items-center">
-            {steps.map((step, idx) => {
-              const isDone = step.status === 'completed';
-              const isActive = step.status === 'running';
-              const isLast = idx === steps.length - 1;
-
-              return (
-                <Fragment key={step.id}>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span
-                      className={`flex h-7 w-7 items-center justify-center rounded-full text-[11.5px] font-semibold transition-all duration-300 ${
-                        isDone
-                          ? 'bg-[#22C55E] text-white shadow-[0_4px_12px_rgba(34,197,94,0.28)]'
-                          : isActive
-                            ? 'border-2 border-[#1A1D1F] bg-[#F4F4F4] text-[#111111] shadow-[0_0_0_4px_rgba(34,197,94,0.16)]'
-                            : 'border border-[#EBEBEB] bg-[#F8F8F8] text-[#8C939B]'
-                      }`}
-                    >
-                      {isDone ? (
-                        <Check className="h-3.5 w-3.5" />
-                      ) : isActive ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        step.step
-                      )}
-                    </span>
-                    <span
-                      className={`whitespace-nowrap text-[13px] transition-colors ${
-                        isActive
-                          ? 'font-semibold text-[#111111]'
-                          : isDone
-                            ? 'font-semibold text-[#111111]'
-                            : 'font-medium text-[#8C939B]'
-                      }`}
-                    >
-                      {step.step}. {step.label}
-                    </span>
-                  </div>
-
-                  {!isLast && (
-                    <div className="mx-3 h-[2px] flex-1 overflow-hidden rounded-full bg-[#EFEFEF]">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          isDone ? 'w-full bg-[#22C55E]' : 'w-0 bg-[#22C55E]'
-                        }`}
-                      />
-                    </div>
+                  {stepAnimDone ? (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>Pasted once</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="h-2 w-2 animate-pulse rounded-full bg-[#0E6BB5]" />
+                      <span>Filling in your post...</span>
+                    </>
                   )}
-                </Fragment>
-              );
-            })}
-          </div>
-        </div>
+                </span>
+              )}
+            </div>
 
-        {/* Clean 1-Line Live Status Readout */}
-        <div className="mt-5 flex items-center gap-2.5 rounded-2xl bg-[#F6F6F6] px-4 py-3 text-[13px] text-[#4B5563]">
-          <span
-            className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-              isDirectorActive
-                ? 'animate-live-dot bg-[#10B981]'
-                : 'bg-[#22C55E]'
-            }`}
+            <div className="flex flex-wrap items-center gap-1.5 text-[12.5px]">
+              <span className="mr-1 text-[#6F767E]">Try sample:</span>
+              {JOB_PRESETS.map((preset) => {
+                const isSelected = activePresetId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => onSelectPreset(preset.id)}
+                    className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-all ${
+                      isSelected
+                        ? 'bg-[#1A1D1F] text-white shadow-sm'
+                        : 'border border-[#E5E7EB] bg-white text-[#6F767E] hover:border-[#D0D4D9] hover:text-[#111111]'
+                    }`}
+                  >
+                    {SAMPLE_LABELS[preset.id] || preset.title}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <textarea
+            id="linkedin-jd-input"
+            rows={5}
+            value={rawLinkedInText}
+            onFocus={handleTextareaFocusOrClick}
+            onClick={handleTextareaFocusOrClick}
+            onPaste={(e) => {
+              const pasted = e.clipboardData.getData('text');
+              if (pasted && pasted.trim().length > 20) {
+                window.setTimeout(() => startGuidedTour(pasted), 60);
+              }
+            }}
+            onChange={(e) => {
+              if (isTourActive) {
+                exitGuidedTour(true);
+              }
+              setRawLinkedInText(e.target.value);
+            }}
+            placeholder="Paste a LinkedIn job post here — or pick a sample above to start the 5-step guided tour."
+            className="w-full rounded-[18px] border border-[#EBEBEB] bg-[#F8F8F8] px-4 py-3.5 text-[13.5px] leading-relaxed text-[#111111] placeholder:text-[#8C939B] transition-colors focus:border-[#1A1D1F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-black/5"
           />
-          <span className="truncate font-medium text-[#111111]">
-            {liveStatusLine}
-          </span>
-        </div>
 
-        {/* Optional Collapsed-by-Default Agent Trace */}
-        {showTrace && (
-          <div className="mt-4 space-y-1.5 rounded-[18px] border border-[#EBEBEB] bg-[#F8F8F8] p-4 font-mono text-[11.5px] text-[#4B5563]">
-            {traceLog.map((entry) => (
-              <div
-                key={entry.id}
-                className="flex items-start gap-2.5 leading-relaxed"
-              >
-                <span className="shrink-0 tabular-nums text-[#8C939B]">
-                  {entry.time}
-                </span>
-                <span className="shrink-0 font-semibold text-[#0E6BB5]">
-                  {entry.agent}
-                </span>
-                <span className="text-[#4B5563]">{entry.message}</span>
-              </div>
-            ))}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#F6F6F6] px-3.5 py-1.5 text-[12.5px] font-medium text-[#6F767E]">
+              <MapPin className="h-3.5 w-3.5 text-[#6F767E]" />
+              <span>Trumbull, CT · 25 mi radius</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => startGuidedTour(rawLinkedInText)}
+              className="inline-flex items-center gap-2 rounded-full bg-[#1A1D1F] px-5 py-2.5 text-[13.5px] font-medium text-white shadow-sm transition-all hover:bg-black active:scale-[0.98]"
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
+              <span>{isTourActive ? 'Restart Guided Demo' : 'Start Guided Demo'}</span>
+            </button>
           </div>
-        )}
-      </section>
+        </section>
+      </div>
 
-      {/* Published Confirmation Notice */}
-      {publishedBanner && (
+      {/* STEP 2 ANCHOR: Coachmark Step 2 + 5-Step Progress Rail */}
+      <div ref={step2AnchorRef} className="scroll-mt-20">
+        {tourStep === 2 && (
+          <GuidedCoachmarkCard
+            step={2}
+            title="2. It finds the right Connecticut groups for you"
+            body={`It reads your pay (${payClean}), ${primaryLicense} license, and Trumbull address—then picks ${totalSelectedGroups} real local groups in Trumbull, Shelton, Monroe, and CT trade forums automatically.`}
+            nextLabel="Next: Watch It Post on Reddit →"
+            statusRunningLabel="Matching Connecticut groups..."
+            statusDoneLabel={`${totalSelectedGroups} real CT groups matched`}
+            animDone={stepAnimDone}
+            autoPlay={autoPlay}
+            autoPlayCountdown={autoPlayCountdown}
+            arrowOffsetClass="left-12 sm:left-16"
+            onToggleAutoPlay={setAutoPlay}
+            onBack={handleGoBackStep}
+            onNext={handleGoNextStep}
+            onExit={() => exitGuidedTour(false)}
+            onSeeMessages={handleNavigateMessagesClick}
+          />
+        )}
+
+        <section
+          className={`rounded-[24px] border bg-white p-6 transition-all duration-300 ${
+            tourStep === 2
+              ? spotlightRingClass
+              : 'border-[#EFEFEF] shadow-[0_2px_12px_rgba(15,23,42,0.03)]'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-[16px] font-semibold tracking-tight text-[#111111]">
+              2. AI Agent Progress
+            </h2>
+
+            <button
+              type="button"
+              onClick={() => setShowTrace((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#EBEBEB] bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#6F767E] transition-colors hover:border-[#D5D8DC] hover:text-[#111111]"
+            >
+              <span>{showTrace ? 'Hide agent trace' : 'Show agent trace'}</span>
+              {showTrace ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </button>
+          </div>
+
+          {/* 5-Step Horizontal Progress Line */}
+          <div className="mt-5 overflow-x-auto pb-1">
+            <div className="flex min-w-[600px] items-center">
+              {steps.map((step, idx) => {
+                const isDone = step.status === 'completed';
+                const isActive = step.status === 'running';
+                const isLast = idx === steps.length - 1;
+
+                return (
+                  <Fragment key={step.id}>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span
+                        className={`flex h-7 w-7 items-center justify-center rounded-full text-[11.5px] font-semibold transition-all duration-300 ${
+                          isDone
+                            ? 'bg-[#22C55E] text-white shadow-[0_4px_12px_rgba(34,197,94,0.28)]'
+                            : isActive
+                              ? 'border-2 border-[#0E6BB5] bg-[#EFF6FF] text-[#0E6BB5] shadow-[0_0_0_4px_rgba(14,107,181,0.14)]'
+                              : 'border border-[#EBEBEB] bg-[#F8F8F8] text-[#8C939B]'
+                        }`}
+                      >
+                        {isDone ? (
+                          <Check className="h-3.5 w-3.5" />
+                        ) : isActive ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          step.step
+                        )}
+                      </span>
+                      <span
+                        className={`whitespace-nowrap text-[13px] transition-colors ${
+                          isActive
+                            ? 'font-semibold text-[#111111]'
+                            : isDone
+                              ? 'font-semibold text-[#111111]'
+                              : 'font-medium text-[#8C939B]'
+                        }`}
+                      >
+                        {step.step}. {step.label}
+                      </span>
+                    </div>
+
+                    {!isLast && (
+                      <div className="mx-3 h-[2px] flex-1 overflow-hidden rounded-full bg-[#EFEFEF]">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            isDone ? 'w-full bg-[#22C55E]' : 'w-0 bg-[#22C55E]'
+                          }`}
+                        />
+                      </div>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Clean 1-Line Live Status Readout */}
+          <div className="mt-5 flex items-center gap-2.5 rounded-2xl bg-[#F6F6F6] px-4 py-3 text-[13px] text-[#4B5563]">
+            <span
+              className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                tourStep === 2 && !stepAnimDone
+                  ? 'animate-pulse bg-[#0E6BB5]'
+                  : 'bg-[#22C55E]'
+              }`}
+            />
+            <span className="truncate font-medium text-[#111111]">
+              {liveStatusLine}
+            </span>
+          </div>
+
+          {/* Optional Collapsed-by-Default Agent Trace */}
+          {showTrace && (
+            <div className="mt-4 space-y-1.5 rounded-[18px] border border-[#EBEBEB] bg-[#F8F8F8] p-4 font-mono text-[11.5px] text-[#4B5563]">
+              {traceLog.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex items-start gap-2.5 leading-relaxed"
+                >
+                  <span className="shrink-0 tabular-nums text-[#8C939B]">
+                    {entry.time}
+                  </span>
+                  <span className="shrink-0 font-semibold text-[#0E6BB5]">
+                    {entry.agent}
+                  </span>
+                  <span className="text-[#4B5563]">{entry.message}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Published Confirmation Notice (shown outside active Step 5 tour so it doesn't compete with Step 5's Coachmark) */}
+      {publishedBanner && !isTourActive && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-emerald-200 bg-[#ECFDF3] px-5 py-4">
           <div className="flex items-center gap-2.5 text-[13.5px] text-emerald-950">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-[#15803D]" />
@@ -1437,482 +1496,434 @@ export function JobStudioView({
             </button>
             <button
               type="button"
-              onClick={handleNavigateCandidatesClick}
+              onClick={handleNavigateMessagesClick}
               className="inline-flex items-center gap-1.5 rounded-full bg-[#15803D] px-4 py-1.5 text-[12.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#166534]"
             >
+              <MessageSquare className="h-3.5 w-3.5" />
+              <span>See Replies in Messages</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleNavigateCandidatesClick}
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white px-4 py-1.5 text-[12.5px] font-semibold text-[#15803D] transition-colors hover:bg-emerald-50"
+            >
               <Users className="h-3.5 w-3.5" />
-              <span>See Top Candidates</span>
+              <span>Candidates</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* STEP 3: Platform-Organized Posts (One Platform at a Time) */}
-      <section
-        ref={step3Ref}
-        className={`scroll-mt-24 rounded-[24px] border bg-white shadow-[0_2px_12px_rgba(15,23,42,0.03)] transition-all ${
-          isDirectorActive && elapsedMs >= STEP_B_END_MS
-            ? 'border-emerald-300 ring-2 ring-emerald-500/15'
-            : 'border-[#EFEFEF]'
-        }`}
-      >
-        {/* Clean Header + Bento Pill Platform Tabs */}
-        <div className="border-b border-[#F2F2F2] px-6 pb-4 pt-6">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <h2 className="text-[16px] font-semibold tracking-tight text-[#111111]">
-                3. Review &amp; post by platform
-              </h2>
-              {isDirectorActive && elapsedMs >= STEP_B_END_MS && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF3] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#15803D]">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-                  <span>Live Typing &amp; Auto-Submitting</span>
-                </span>
-              )}
-            </div>
-            <span className="rounded-full bg-[#F6F6F6] px-3 py-1 text-[12px] font-medium tabular-nums text-[#6F767E]">
-              {totalSelectedGroups} CT groups selected
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            {PLATFORM_TABS.map((tab) => {
-              const isSelected = activePlatform === tab.id;
-              const draftForTab = drafts.find((d) => d.platform === tab.id);
-              const count = draftForTab
-                ? draftForTab.groups.filter((g) => g.selected).length
-                : 0;
-              const isPublished = draftForTab?.status === 'published';
-              const isTypingNow =
-                isDirectorActive &&
-                elapsedMs >= STEP_B_END_MS &&
-                elapsedMs < STEP_C_END_MS &&
-                isSelected &&
-                !isPublished;
-
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => handleManualPlatformSelect(tab.id)}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium transition-all ${
-                    isSelected
-                      ? 'bg-[#1A1D1F] text-white shadow-sm'
-                      : 'bg-[#F6F6F6] text-[#6F767E] hover:bg-[#ECECEC] hover:text-[#111111]'
-                  }`}
-                >
-                  {isTypingNow && (
-                    <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                  )}
-                  {isPublished && (
-                    <CheckCircle2
-                      className={`h-3.5 w-3.5 shrink-0 ${
-                        isSelected ? 'text-emerald-400' : 'text-[#22C55E]'
-                      }`}
-                    />
-                  )}
-                  <span>{tab.label}</span>
-                  <span
-                    className={`inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
-                      isSelected
-                        ? 'bg-white/15 text-white'
-                        : 'bg-white text-[#6F767E]'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* 2-Column Platform Body */}
-        {activeDraft && (
-          <div className="grid grid-cols-1 gap-8 p-6 lg:grid-cols-12">
-            {/* Left (7 cols): Platform Preview / Edit Text Toggle, Actions, 2-Line Why */}
-            <div className="space-y-5 lg:col-span-7">
-              {/* Clean 2-Option Segmented Pill Switch */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div
-                  role="tablist"
-                  aria-label="Post view mode"
-                  className="inline-flex rounded-full bg-[#F4F4F4] p-1"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={postViewMode === 'preview'}
-                    onClick={() => handleManualViewModeChange('preview')}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-all ${
-                      postViewMode === 'preview'
-                        ? 'bg-white text-[#111111] shadow-sm'
-                        : 'text-[#6F767E] hover:text-[#111111]'
-                    }`}
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                    <span>Platform Preview</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={postViewMode === 'edit'}
-                    onClick={() => handleManualViewModeChange('edit')}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-all ${
-                      postViewMode === 'edit'
-                        ? 'bg-white text-[#111111] shadow-sm'
-                        : 'text-[#6F767E] hover:text-[#111111]'
-                    }`}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                    <span>Edit Text</span>
-                  </button>
-                </div>
-
-                <span className="text-[12px] text-[#8C939B]">
-                  {liveAgentState?.active
-                    ? 'AI Agent typing live inside native UI'
-                    : postViewMode === 'preview'
-                      ? 'Exact native UI · MVP branded'
-                      : 'Edits sync live to preview'}
-                </span>
-              </div>
-
-              {postViewMode === 'preview' ? (
-                <div
-                  ref={previewCardRef}
-                  className={`scroll-mt-24 rounded-[20px] border p-3 transition-all sm:p-4 ${
-                    liveAgentState?.active
-                      ? 'border-emerald-200 bg-[#F3F8F5]'
-                      : 'border-[#EFEFEF] bg-[#F6F6F6]'
-                  }`}
-                >
-                  <PlatformPostMockup
-                    draft={activeDraft}
-                    liveAgentState={liveAgentState}
-                  />
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div>
-                    <label
-                      htmlFor={`headline-${activeDraft.platform}`}
-                      className="mb-1.5 block text-[12px] font-medium text-[#6F767E]"
-                    >
-                      Headline
-                    </label>
-                    <input
-                      id={`headline-${activeDraft.platform}`}
-                      type="text"
-                      value={activeDraft.headline}
-                      onChange={(e) =>
-                        handleUpdateDraftField(
-                          activeDraft.platform,
-                          'headline',
-                          e.target.value
-                        )
-                      }
-                      className="w-full rounded-2xl border border-[#EBEBEB] bg-white px-4 py-2.5 text-[14px] font-medium text-[#111111] transition-colors focus:border-[#1A1D1F] focus:outline-none focus:ring-2 focus:ring-black/5"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor={`body-${activeDraft.platform}`}
-                      className="mb-1.5 block text-[12px] font-medium text-[#6F767E]"
-                    >
-                      Ready-to-post body
-                    </label>
-                    <textarea
-                      id={`body-${activeDraft.platform}`}
-                      rows={10}
-                      value={activeDraft.body}
-                      onChange={(e) =>
-                        handleUpdateDraftField(
-                          activeDraft.platform,
-                          'body',
-                          e.target.value
-                        )
-                      }
-                      className="w-full rounded-2xl border border-[#EBEBEB] bg-white px-4 py-3 text-[13.5px] leading-relaxed text-[#111111] transition-colors focus:border-[#1A1D1F] focus:outline-none focus:ring-2 focus:ring-black/5"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => handleCopyPost(activeDraft)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-4 py-2.5 text-[13px] font-medium text-[#111111] transition-colors hover:border-[#D0D4D9] hover:bg-[#FAFAFA]"
-                >
-                  {copiedPlatform === activeDraft.platform ? (
-                    <>
-                      <ClipboardCheck className="h-3.5 w-3.5 text-[#15803D]" />
-                      <span className="text-[#15803D]">Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5 text-[#6F767E]" />
-                      <span>Copy Post</span>
-                    </>
-                  )}
-                </button>
-
-                <a
-                  href={`./previews/${activeDraft.platform}-post.png`}
-                  download={`${activeDraft.platform}-post.png`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-4 py-2.5 text-[13px] font-medium text-[#111111] transition-colors hover:border-[#D0D4D9] hover:bg-[#FAFAFA]"
-                >
-                  <Download className="h-3.5 w-3.5 text-[#6F767E]" />
-                  <span>Download Image</span>
-                </a>
-
-                <button
-                  type="button"
-                  onClick={handlePublishSelected}
-                  disabled={totalSelectedGroups === 0 || isPublishing}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#1A1D1F] px-5 py-2.5 text-[13px] font-medium text-white shadow-sm transition-all hover:bg-black active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {isPublishing ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      <span>Posting...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send className="h-3.5 w-3.5" />
-                      <span>Auto-Post</span>
-                    </>
-                  )}
-                </button>
-              </div>
-
-              {/* Concise 2-Line Callout */}
-              <div className="rounded-2xl bg-[#F6F6F6] px-4 py-3.5">
-                <div className="text-[12.5px] font-semibold text-[#111111]">
-                  Why this works on {activeDraft.platformLabel}
-                </div>
-                <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-[#6F767E]">
-                  {activeDraft.algorithmWhy}
-                </p>
-              </div>
-            </div>
-
-            {/* Right (5 cols): Clean Verified CT Communities List */}
-            <div className="lg:col-span-5">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-[14px] font-semibold text-[#111111]">
-                  Verified CT communities
-                </h3>
-                <div className="flex items-center gap-2 text-[12px]">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleToggleAllGroupsForPlatform(activeDraft.platform, true)
-                    }
-                    className="font-semibold text-[#111111] hover:underline"
-                  >
-                    All
-                  </button>
-                  <span className="text-[#D4D6D9]">·</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleToggleAllGroupsForPlatform(
-                        activeDraft.platform,
-                        false
-                      )
-                    }
-                    className="font-medium text-[#6F767E] hover:text-[#111111]"
-                  >
-                    None
-                  </button>
-                </div>
-              </div>
-
-              <div className="divide-y divide-[#F2F2F2] overflow-hidden rounded-[20px] border border-[#EFEFEF] bg-white">
-                {activeDraft.groups.map((group) => (
-                  <label
-                    key={group.id}
-                    className="flex cursor-pointer items-start gap-3 px-4 py-3.5 transition-colors hover:bg-[#F8F8F8]"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={group.selected}
-                      onChange={() =>
-                        handleToggleGroup(activeDraft.platform, group.id)
-                      }
-                      aria-label={`Select ${group.name}`}
-                      className="mt-0.5 h-4 w-4 cursor-pointer rounded border-[#D0D4D9] accent-[#1A1D1F] focus:ring-[#1A1D1F]"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <a
-                        href={group.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[#111111] hover:underline"
-                      >
-                        <span className="truncate">{group.name}</span>
-                        <ExternalLink className="h-3 w-3 shrink-0 text-[#8C939B]" />
-                      </a>
-                      <p className="mt-0.5 text-[12px] text-[#6F767E]">
-                        {group.members} · {group.distanceFromTrumbull}
-                      </p>
-                    </div>
-                  </label>
-                ))}
-              </div>
-            </div>
-          </div>
+      {/* STEP 3 ANCHOR: Coachmark Steps 3, 4 & 5 + Platform-Organized Posts */}
+      <div ref={step3AnchorRef} className="scroll-mt-20">
+        {tourStep === 3 && (
+          <GuidedCoachmarkCard
+            step={3}
+            title="3. It rewrites it for Reddit — and hits Post"
+            body={`Reddit techs ignore stiff corporate ads. So it puts "[Trumbull, CT]" and "${payClean}" right in the title and says "Family Shop, Zero Private Equity" so local techs actually upvote and reply.`}
+            nextLabel="Next: Watch Facebook Groups →"
+            statusRunningLabel="Writing & posting on Reddit (r/HVAC)..."
+            statusDoneLabel="Submitted & Live on r/HVAC!"
+            animDone={stepAnimDone}
+            autoPlay={autoPlay}
+            autoPlayCountdown={autoPlayCountdown}
+            arrowOffsetClass="left-14 sm:left-20"
+            onToggleAutoPlay={setAutoPlay}
+            onBack={handleGoBackStep}
+            onNext={handleGoNextStep}
+            onExit={() => exitGuidedTour(false)}
+            onSeeMessages={handleNavigateMessagesClick}
+          />
         )}
-      </section>
 
-      {/* Sleek Floating Bento AI Director Bar (aligned cleanly clear of bottom-right toasts) */}
-      {showFloatingDirectorBar && (
-        <div
-          role="status"
-          aria-live="polite"
-          className={`fixed bottom-5 left-1/2 z-40 w-[min(94vw,700px)] -translate-x-1/2 rounded-2xl px-4 py-2.5 text-white shadow-2xl ring-1 backdrop-blur-md transition-all sm:rounded-full lg:left-[268px] lg:translate-x-0 ${
-            directorStatus === 'completed'
-              ? 'bg-[#12261C]/95 ring-emerald-400/35'
-              : 'bg-[#1A1D1F]/95 ring-white/10'
+        {tourStep === 4 && (
+          <GuidedCoachmarkCard
+            step={4}
+            title="4. On Facebook, it talks like a Trumbull neighbor"
+            body="Instead of a dry job ad, it asks local Shelton & Trumbull families to tag a brother or friend tired of long commutes—and attaches your branded MVP Plumbing & Heating flyer."
+            nextLabel="Next: Post to Indeed, LinkedIn & Local CT →"
+            statusRunningLabel="Writing & posting to Shelton, CT Group..."
+            statusDoneLabel="Submitted & Live on Facebook!"
+            animDone={stepAnimDone}
+            autoPlay={autoPlay}
+            autoPlayCountdown={autoPlayCountdown}
+            arrowOffsetClass="left-28 sm:left-40"
+            onToggleAutoPlay={setAutoPlay}
+            onBack={handleGoBackStep}
+            onNext={handleGoNextStep}
+            onExit={() => exitGuidedTour(false)}
+            onSeeMessages={handleNavigateMessagesClick}
+          />
+        )}
+
+        {tourStep === 5 && (
+          <GuidedCoachmarkCard
+            step={5}
+            title="5. All 5 platforms are live — replies come straight to you"
+            body="Every site got its own algorithm-friendly post. When local techs reply on Facebook, Reddit, Indeed, or LinkedIn, they land in your Messages tab—and you decide who to interview."
+            statusRunningLabel="Publishing Indeed, LinkedIn & Local CT..."
+            statusDoneLabel="All 5 platforms are Live!"
+            animDone={stepAnimDone}
+            autoPlay={autoPlay}
+            autoPlayCountdown={autoPlayCountdown}
+            arrowOffsetClass="left-16 sm:left-28"
+            onToggleAutoPlay={setAutoPlay}
+            onBack={handleGoBackStep}
+            onNext={handleGoNextStep}
+            onExit={() => exitGuidedTour(true)}
+            onSeeMessages={handleNavigateMessagesClick}
+          />
+        )}
+
+        <section
+          className={`rounded-[24px] border bg-white transition-all duration-300 ${
+            tourStep === 3 || tourStep === 4 || tourStep === 5
+              ? spotlightRingClass
+              : 'border-[#EFEFEF] shadow-[0_2px_12px_rgba(15,23,42,0.03)]'
           }`}
         >
-          {directorStatus === 'completed' ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
-                  <Check className="h-3 w-3 stroke-[2.8]" />
-                </span>
-                <span className="truncate text-[12px] font-semibold text-white">
-                  All 5 Posted · {totalSelectedGroups} CT Groups (1:35)
-                </span>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={onNavigateActivity}
-                  className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[11.5px] font-semibold text-[#111111] transition-colors hover:bg-neutral-100"
-                >
-                  <span>View Live in Activity</span>
-                  <ArrowRight className="h-3 w-3" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNavigateCandidatesClick}
-                  className="inline-flex items-center gap-1 rounded-full bg-emerald-500 px-3 py-1.5 text-[11.5px] font-semibold text-white transition-colors hover:bg-emerald-400"
-                >
-                  <Users className="h-3 w-3" />
-                  <span>See Top Candidates</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startLiveAgentDirector(runTargetTextRef.current)}
-                  title="Replay Live AI Agent"
-                  aria-label="Replay Live AI Agent"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDirectorStatus('idle')}
-                  title="Close Director Bar"
-                  aria-label="Close Director Bar"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-              {/* Left + Center: Status Dot, Clock, Narration & Hairline Progress */}
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
+          {/* Clean Header + Bento Pill Platform Tabs */}
+          <div className="border-b border-[#F2F2F2] px-6 pb-4 pt-5">
+            <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="text-[16px] font-semibold tracking-tight text-[#111111]">
+                  3. Review &amp; post by platform
+                </h2>
+                {liveAgentState?.active && (
                   <span
-                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                      directorStatus === 'paused'
-                        ? 'bg-amber-400'
-                        : 'animate-pulse bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]'
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${
+                      liveAgentState.stage === 'submitted'
+                        ? 'bg-[#ECFDF3] text-[#15803D]'
+                        : 'bg-[#EFF6FF] text-[#0E6BB5]'
                     }`}
-                  />
-                  <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-emerald-300">
-                    {formatClock(elapsedMs)} / 1:35
+                  >
+                    {liveAgentState.stage === 'submitted' ? (
+                      <>
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>Submitted &amp; Live!</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="h-2 w-2 animate-pulse rounded-full bg-[#0E6BB5]" />
+                        <span>
+                          {liveAgentState.stage === 'clicking-submit'
+                            ? 'Clicking Post...'
+                            : 'Typing native post...'}
+                        </span>
+                      </>
+                    )}
                   </span>
-                  <span className="truncate text-[12px] font-medium text-white/95">
-                    {directorNarration}
+                )}
+              </div>
+              <span className="rounded-full bg-[#F6F6F6] px-3 py-1 text-[12px] font-medium tabular-nums text-[#6F767E]">
+                {totalSelectedGroups} CT groups selected
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {PLATFORM_TABS.map((tab) => {
+                const isSelected = activePlatform === tab.id;
+                const draftForTab = drafts.find((d) => d.platform === tab.id);
+                const count = draftForTab
+                  ? draftForTab.groups.filter((g) => g.selected).length
+                  : 0;
+                const isPublished = draftForTab?.status === 'published';
+                const isTypingNow =
+                  liveAgentState?.active &&
+                  liveAgentState.stage !== 'submitted' &&
+                  isSelected &&
+                  !isPublished;
+
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => handleManualPlatformSelect(tab.id)}
+                    className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium transition-all ${
+                      isSelected
+                        ? 'bg-[#1A1D1F] text-white shadow-sm'
+                        : 'bg-[#F6F6F6] text-[#6F767E] hover:bg-[#ECECEC] hover:text-[#111111]'
+                    }`}
+                  >
+                    {isTypingNow && (
+                      <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                    )}
+                    {isPublished && (
+                      <CheckCircle2
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                          isSelected ? 'text-emerald-400' : 'text-[#22C55E]'
+                        }`}
+                      />
+                    )}
+                    <span>{tab.label}</span>
+                    <span
+                      className={`inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+                        isSelected
+                          ? 'bg-white/15 text-white'
+                          : 'bg-white text-[#6F767E]'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 2-Column Platform Body */}
+          {activeDraft && (
+            <div
+              className={`grid grid-cols-1 gap-8 lg:grid-cols-12 ${
+                isTourActive ? 'p-5' : 'p-6'
+              }`}
+            >
+              {/* Left (7 cols): Platform Preview / Edit Text Toggle, Actions, 2-Line Why */}
+              <div className="space-y-4 lg:col-span-7">
+                {/* Clean 2-Option Segmented Pill Switch */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div
+                    role="tablist"
+                    aria-label="Post view mode"
+                    className="inline-flex rounded-full bg-[#F4F4F4] p-1"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={postViewMode === 'preview'}
+                      onClick={() => handleManualViewModeChange('preview')}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-all ${
+                        postViewMode === 'preview'
+                          ? 'bg-white text-[#111111] shadow-sm'
+                          : 'text-[#6F767E] hover:text-[#111111]'
+                      }`}
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      <span>Platform Preview</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={postViewMode === 'edit'}
+                      onClick={() => handleManualViewModeChange('edit')}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-all ${
+                        postViewMode === 'edit'
+                          ? 'bg-white text-[#111111] shadow-sm'
+                          : 'text-[#6F767E] hover:text-[#111111]'
+                      }`}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      <span>Edit Text</span>
+                    </button>
+                  </div>
+
+                  <span className="text-[12px] text-[#8C939B]">
+                    {liveAgentState?.active
+                      ? liveAgentState.stage === 'submitted'
+                        ? 'Live post preview · click any tab to inspect'
+                        : 'Writing live inside native site preview'
+                      : postViewMode === 'preview'
+                        ? 'Exact native UI · MVP branded'
+                        : 'Edits sync live to preview'}
                   </span>
                 </div>
-                <div className="mt-1.5 h-[2px] w-full overflow-hidden rounded-full bg-white/10">
+
+                {postViewMode === 'preview' ? (
                   <div
-                    style={{ width: `${progressPct}%` }}
-                    className="h-full rounded-full bg-emerald-400 transition-[width] duration-150"
-                  />
+                    className={`rounded-[20px] border p-3 transition-all sm:p-4 ${
+                      liveAgentState?.active
+                        ? liveAgentState.stage === 'submitted'
+                          ? 'border-emerald-200 bg-[#F3FBF7]'
+                          : 'border-[#0E6BB5]/25 bg-[#F5F9FD]'
+                        : 'border-[#EFEFEF] bg-[#F6F6F6]'
+                    }`}
+                  >
+                    <PlatformPostMockup
+                      draft={activeDraft}
+                      compact={isTourActive}
+                      liveAgentState={liveAgentState}
+                    />
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div>
+                      <label
+                        htmlFor={`headline-${activeDraft.platform}`}
+                        className="mb-1.5 block text-[12px] font-medium text-[#6F767E]"
+                      >
+                        Headline
+                      </label>
+                      <input
+                        id={`headline-${activeDraft.platform}`}
+                        type="text"
+                        value={activeDraft.headline}
+                        onChange={(e) =>
+                          handleUpdateDraftField(
+                            activeDraft.platform,
+                            'headline',
+                            e.target.value
+                          )
+                        }
+                        className="w-full rounded-2xl border border-[#EBEBEB] bg-white px-4 py-2.5 text-[14px] font-medium text-[#111111] transition-colors focus:border-[#1A1D1F] focus:outline-none focus:ring-2 focus:ring-black/5"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor={`body-${activeDraft.platform}`}
+                        className="mb-1.5 block text-[12px] font-medium text-[#6F767E]"
+                      >
+                        Ready-to-post body
+                      </label>
+                      <textarea
+                        id={`body-${activeDraft.platform}`}
+                        rows={10}
+                        value={activeDraft.body}
+                        onChange={(e) =>
+                          handleUpdateDraftField(
+                            activeDraft.platform,
+                            'body',
+                            e.target.value
+                          )
+                        }
+                        className="w-full rounded-2xl border border-[#EBEBEB] bg-white px-4 py-3 text-[13.5px] leading-relaxed text-[#111111] transition-colors focus:border-[#1A1D1F] focus:outline-none focus:ring-2 focus:ring-black/5"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => handleCopyPost(activeDraft)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-4 py-2.5 text-[13px] font-medium text-[#111111] transition-colors hover:border-[#D0D4D9] hover:bg-[#FAFAFA]"
+                  >
+                    {copiedPlatform === activeDraft.platform ? (
+                      <>
+                        <ClipboardCheck className="h-3.5 w-3.5 text-[#15803D]" />
+                        <span className="text-[#15803D]">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5 text-[#6F767E]" />
+                        <span>Copy Post</span>
+                      </>
+                    )}
+                  </button>
+
+                  <a
+                    href={`./previews/${activeDraft.platform}-post.png`}
+                    download={`${activeDraft.platform}-post.png`}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-4 py-2.5 text-[13px] font-medium text-[#111111] transition-colors hover:border-[#D0D4D9] hover:bg-[#FAFAFA]"
+                  >
+                    <Download className="h-3.5 w-3.5 text-[#6F767E]" />
+                    <span>Download Image</span>
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={handlePublishSelected}
+                    disabled={totalSelectedGroups === 0 || isPublishing}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#1A1D1F] px-5 py-2.5 text-[13px] font-medium text-white shadow-sm transition-all hover:bg-black active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isPublishing ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <span>Posting...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="h-3.5 w-3.5" />
+                        <span>Auto-Post</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {/* Concise 2-Line Callout */}
+                <div className="rounded-2xl bg-[#F6F6F6] px-4 py-3.5">
+                  <div className="text-[12.5px] font-semibold text-[#111111]">
+                    Why this works on {activeDraft.platformLabel}
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-[#6F767E]">
+                    {activeDraft.algorithmWhy}
+                  </p>
                 </div>
               </div>
 
-              {/* Right: Crisp Minimalist Controls */}
-              <div className="flex shrink-0 items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleTogglePause}
-                  className="inline-flex items-center gap-1 rounded-full bg-white/12 px-2.5 py-1.5 text-[11.5px] font-semibold text-white transition-colors hover:bg-white/20"
-                >
-                  {directorStatus === 'paused' ? (
-                    <>
-                      <Play className="h-3 w-3 fill-current" />
-                      <span>Resume</span>
-                    </>
-                  ) : (
-                    <>
-                      <Pause className="h-3 w-3" />
-                      <span>Pause</span>
-                    </>
-                  )}
-                </button>
+              {/* Right (5 cols): Clean Verified CT Communities List */}
+              <div className="lg:col-span-5">
+                <div className="mb-3 flex items-center justify-between">
+                  <h3 className="text-[14px] font-semibold text-[#111111]">
+                    Verified CT communities
+                  </h3>
+                  <div className="flex items-center gap-2 text-[12px]">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleToggleAllGroupsForPlatform(
+                          activeDraft.platform,
+                          true
+                        )
+                      }
+                      className="font-semibold text-[#111111] hover:underline"
+                    >
+                      All
+                    </button>
+                    <span className="text-[#D4D6D9]">·</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleToggleAllGroupsForPlatform(
+                          activeDraft.platform,
+                          false
+                        )
+                      }
+                      className="font-medium text-[#6F767E] hover:text-[#111111]"
+                    >
+                      None
+                    </button>
+                  </div>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSpeedMultiplier((prev) => (prev === 1 ? 2 : 1))
-                  }
-                  title="Toggle playback speed"
-                  className={`inline-flex items-center rounded-full px-2.5 py-1.5 text-[11.5px] font-semibold tabular-nums transition-colors ${
-                    speedMultiplier === 2
-                      ? 'bg-emerald-500 text-white'
-                      : 'bg-white/12 text-white hover:bg-white/20'
-                  }`}
-                >
-                  {speedMultiplier}x
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleSkipStep}
-                  className="inline-flex items-center gap-1 rounded-full bg-white/12 px-2.5 py-1.5 text-[11.5px] font-semibold text-white transition-colors hover:bg-white/20"
-                >
-                  <span>Skip</span>
-                  <SkipForward className="h-3 w-3" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => stopDirectorAndRestore(false)}
-                  title="Stop Live AI Agent"
-                  className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1.5 text-[11.5px] font-semibold text-white/80 transition-colors hover:bg-red-500/80 hover:text-white"
-                >
-                  <Square className="h-2.5 w-2.5 fill-current" />
-                  <span>Stop</span>
-                </button>
+                <div className="divide-y divide-[#F2F2F2] overflow-hidden rounded-[20px] border border-[#EFEFEF] bg-white">
+                  {activeDraft.groups.map((group) => (
+                    <label
+                      key={group.id}
+                      className="flex cursor-pointer items-start gap-3 px-4 py-3.5 transition-colors hover:bg-[#F8F8F8]"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={group.selected}
+                        onChange={() =>
+                          handleToggleGroup(activeDraft.platform, group.id)
+                        }
+                        aria-label={`Select ${group.name}`}
+                        className="mt-0.5 h-4 w-4 cursor-pointer rounded border-[#D0D4D9] accent-[#1A1D1F] focus:ring-[#1A1D1F]"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <a
+                          href={group.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[#111111] hover:underline"
+                        >
+                          <span className="truncate">{group.name}</span>
+                          <ExternalLink className="h-3 w-3 shrink-0 text-[#8C939B]" />
+                        </a>
+                        <p className="mt-0.5 text-[12px] text-[#6F767E]">
+                          {group.members} · {group.distanceFromTrumbull}
+                        </p>
+                      </div>
+                    </label>
+                  ))}
+                </div>
               </div>
             </div>
           )}
-        </div>
-      )}
+        </section>
+      </div>
     </div>
   );
 }

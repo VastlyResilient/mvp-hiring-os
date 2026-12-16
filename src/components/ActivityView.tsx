@@ -18,7 +18,11 @@ import {
   PostComment,
 } from '../types';
 import { JOB_PRESETS } from '../data/mvpData';
-import { MATT_AVATAR } from '../utils/avatars';
+import {
+  getCommenterAvatar,
+  MATT_AVATAR,
+  RedditSnooAvatar,
+} from '../utils/avatars';
 import { generatePlatformDrafts, parseLinkedInPost } from '../utils/copyGenerator';
 import { MessagePlatform, PlatformIcon } from './PlatformIcon';
 import { PlatformPostMockup, TopCommentOverride } from './PlatformPostMockup';
@@ -52,6 +56,9 @@ function generateAiReplyDraft(post: ActivityPost, comment: PostComment): string 
 
   if (lower.includes('on-call') || lower.includes('servicetitan') || lower.includes('housecall')) {
     return `Great question ${firstName} — Matt here at MVP. We run ServiceTitan, every Sprinter is stocked so you aren't burning hours at supply houses, and on-call is 1 week in 5 for true no-heat emergencies only. Text me anytime at (203) 443-6685.`;
+  }
+  if (lower.includes('stocked sprinters') || lower.includes('lead service tech')) {
+    return `Just sent you a DM ${firstName}! Zero PE scripts, heavily stocked Sprinters, and always happy to meet an experienced CT lead service tech — text Matt directly anytime at (203) 443-6685.`;
   }
   if (lower.includes('lincoln tech') || lower.includes('nephew') || lower.includes('epa 608')) {
     return `Thanks ${firstName}! Yes — we love hiring sharp Lincoln Tech Shelton grads with EPA 608 and we register CTDOL apprenticeship hours starting at $23–$29/hr. Have your nephew text Matt directly at (203) 443-6685.`;
@@ -440,6 +447,7 @@ export function ActivityView({
                           interactionsOverride={post.interactions}
                           commentsCountOverride={post.commentsCount}
                           topCommentOverride={topComment}
+                          commentsOverride={post.comments}
                           compact
                         />
                       </div>
@@ -459,78 +467,112 @@ export function ActivityView({
                       ) : (
                         post.comments.map((comment) => {
                           const commentDraft = replyDrafts[comment.id] ?? '';
+                          const isRedditHandle =
+                            post.platform === 'reddit' ||
+                            comment.author.toLowerCase().startsWith('u/');
+                          const commenterPhoto = getCommenterAvatar(comment.author);
                           return (
                             <div
                               key={comment.id}
                               className="rounded-[16px] bg-white border border-[#EFEFEF] p-4 space-y-2.5"
                             >
-                              <div className="flex flex-wrap items-center gap-2 text-[12px]">
-                                <span className="font-semibold text-[#1A1D1F]">
-                                  {comment.author}
-                                </span>
-                                {comment.handle && (
-                                  <span className="text-[#9A9FA5]">· {comment.handle}</span>
-                                )}
-                                <span className="text-[#9A9FA5]">· {comment.timestamp}</span>
-                              </div>
-
-                              <p className="text-[13.5px] leading-relaxed text-[#1A1D1F]">
-                                {comment.text}
-                              </p>
-
-                              {comment.replied && comment.replyText ? (
-                                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/60 px-3.5 py-2.5 text-[12.5px] text-[#1A1D1F] flex items-start gap-2.5">
+                              <div className="flex items-start gap-3">
+                                {commenterPhoto && !isRedditHandle ? (
                                   <img
-                                    src={MATT_AVATAR}
-                                    alt="Matt Villegas"
-                                    className="h-5 w-5 rounded-full object-cover ring-1 ring-white shrink-0 mt-0.5"
+                                    src={commenterPhoto}
+                                    alt={comment.author}
+                                    className="h-9 w-9 shrink-0 rounded-full object-cover object-top ring-1 ring-black/10"
                                   />
-                                  <div className="min-w-0">
-                                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 mr-1.5">
-                                      <Check className="h-3 w-3" />
-                                      Matt replied:
+                                ) : isRedditHandle ? (
+                                  <RedditSnooAvatar
+                                    handle={comment.author}
+                                    size={34}
+                                    className="mt-0.5"
+                                  />
+                                ) : commenterPhoto ? (
+                                  <img
+                                    src={commenterPhoto}
+                                    alt={comment.author}
+                                    className="h-9 w-9 shrink-0 rounded-full object-cover object-top ring-1 ring-black/10"
+                                  />
+                                ) : (
+                                  <RedditSnooAvatar
+                                    handle={comment.author}
+                                    size={34}
+                                    className="mt-0.5"
+                                  />
+                                )}
+
+                                <div className="min-w-0 flex-1 space-y-2">
+                                  <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                                    <span className="font-semibold text-[#1A1D1F]">
+                                      {comment.author}
                                     </span>
-                                    <span className="text-slate-700">{comment.replyText}</span>
+                                    {comment.handle && (
+                                      <span className="text-[#9A9FA5]">· {comment.handle}</span>
+                                    )}
+                                    <span className="text-[#9A9FA5]">· {comment.timestamp}</span>
                                   </div>
+
+                                  <p className="text-[13.5px] leading-relaxed text-[#1A1D1F]">
+                                    {comment.text}
+                                  </p>
+
+                                  {comment.replied && comment.replyText ? (
+                                    <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/60 px-3.5 py-2.5 text-[12.5px] text-[#1A1D1F] flex items-start gap-2.5">
+                                      <img
+                                        src={MATT_AVATAR}
+                                        alt="Matt Villegas"
+                                        className="h-6 w-6 rounded-full object-cover object-top ring-1 ring-white shrink-0 mt-0.5"
+                                      />
+                                      <div className="min-w-0">
+                                        <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 mr-1.5">
+                                          <Check className="h-3 w-3" />
+                                          Matt replied:
+                                        </span>
+                                        <span className="text-slate-700">{comment.replyText}</span>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <form
+                                      onSubmit={(e) => {
+                                        e.preventDefault();
+                                        handleSubmitReply(post.id, comment.id);
+                                      }}
+                                      className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1"
+                                    >
+                                      <input
+                                        type="text"
+                                        value={commentDraft}
+                                        onChange={(e) =>
+                                          setReplyDrafts((prev) => ({
+                                            ...prev,
+                                            [comment.id]: e.target.value,
+                                          }))
+                                        }
+                                        placeholder={`Reply to ${comment.author}...`}
+                                        className="flex-1 rounded-full border border-[#EFEFEF] bg-[#F6F6F6] px-4 py-2 text-[13px] text-[#1A1D1F] placeholder:text-[#9A9FA5] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none transition-colors"
+                                      />
+                                      <div className="flex items-center gap-2 shrink-0">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleDraftReply(post, comment)}
+                                          className="rounded-full border border-[#EFEFEF] bg-white px-3.5 py-2 text-[12.5px] font-medium text-[#1A1D1F] hover:bg-[#F6F6F6] transition-colors"
+                                        >
+                                          Draft reply
+                                        </button>
+                                        <button
+                                          type="submit"
+                                          disabled={!commentDraft.trim()}
+                                          className="rounded-full bg-[#1A1D1F] px-4 py-2 text-[12.5px] font-medium text-white hover:bg-[#111315] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+                                        >
+                                          Reply
+                                        </button>
+                                      </div>
+                                    </form>
+                                  )}
                                 </div>
-                              ) : (
-                                <form
-                                  onSubmit={(e) => {
-                                    e.preventDefault();
-                                    handleSubmitReply(post.id, comment.id);
-                                  }}
-                                  className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1"
-                                >
-                                  <input
-                                    type="text"
-                                    value={commentDraft}
-                                    onChange={(e) =>
-                                      setReplyDrafts((prev) => ({
-                                        ...prev,
-                                        [comment.id]: e.target.value,
-                                      }))
-                                    }
-                                    placeholder={`Reply to ${comment.author}...`}
-                                    className="flex-1 rounded-full border border-[#EFEFEF] bg-[#F6F6F6] px-4 py-2 text-[13px] text-[#1A1D1F] placeholder:text-[#9A9FA5] focus:bg-white focus:border-[#1A1D1F]/30 focus:outline-none transition-colors"
-                                  />
-                                  <div className="flex items-center gap-2 shrink-0">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDraftReply(post, comment)}
-                                      className="rounded-full border border-[#EFEFEF] bg-white px-3.5 py-2 text-[12.5px] font-medium text-[#1A1D1F] hover:bg-[#F6F6F6] transition-colors"
-                                    >
-                                      Draft reply
-                                    </button>
-                                    <button
-                                      type="submit"
-                                      disabled={!commentDraft.trim()}
-                                      className="rounded-full bg-[#1A1D1F] px-4 py-2 text-[12.5px] font-medium text-white hover:bg-[#111315] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
-                                    >
-                                      Reply
-                                    </button>
-                                  </div>
-                                </form>
-                              )}
+                              </div>
                             </div>
                           );
                         })

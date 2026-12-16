@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   Globe,
+  Loader2,
   MapPin,
   MessageCircle,
   MessageSquare,
@@ -12,11 +13,12 @@ import {
   Search,
   Send,
   Share2,
+  Sparkles,
   Star,
   ThumbsUp,
   Zap,
 } from 'lucide-react';
-import { PlatformDraft } from '../types';
+import { PlatformDraft, PlatformKey } from '../types';
 import { MVP_COMPANY, REAL_CT_GROUPS } from '../data/mvpData';
 
 export interface TopCommentOverride {
@@ -24,6 +26,14 @@ export interface TopCommentOverride {
   handle: string;
   text: string;
   timestamp?: string;
+}
+
+export interface LiveAgentState {
+  active: boolean;
+  stage: 'typing-headline' | 'typing-body' | 'clicking-submit' | 'submitted';
+  headlineProgress: number; // 0..1
+  bodyProgress: number; // 0..1
+  algorithmKeywordBadge?: string;
 }
 
 export interface PlatformPostMockupProps {
@@ -36,6 +46,7 @@ export interface PlatformPostMockupProps {
   commentsCountOverride?: number;
   topCommentOverride?: TopCommentOverride;
   compact?: boolean;
+  liveAgentState?: LiveAgentState;
 }
 
 function getAuthorInitials(author: string): string {
@@ -78,6 +89,214 @@ function formatGroupMembersLabel(groupName: string, fallback: string): string {
   return matched.members;
 }
 
+function clamp01(val: number): number {
+  if (!Number.isFinite(val)) return 0;
+  return Math.max(0, Math.min(1, val));
+}
+
+function slicePlainText(text: string, progress: number): string {
+  const p = clamp01(progress);
+  if (p >= 1) return text;
+  if (p <= 0) return '';
+  return text.slice(0, Math.floor(text.length * p));
+}
+
+/**
+ * Slices markdown text with **bold** pairs cleanly so zero stray asterisks ever flash.
+ */
+function sliceMarkdownSafely(raw: string, progress: number): string {
+  const p = clamp01(progress);
+  if (p >= 1) return raw;
+  if (p <= 0) return '';
+
+  const plainLen = raw.replace(/\*\*/g, '').length;
+  const targetVisible = Math.floor(plainLen * p);
+  if (targetVisible <= 0) return '';
+
+  let visibleCount = 0;
+  let i = 0;
+  let out = '';
+  let inBold = false;
+
+  while (i < raw.length && visibleCount < targetVisible) {
+    if (raw[i] === '*' && raw[i + 1] === '*') {
+      inBold = !inBold;
+      out += '**';
+      i += 2;
+    } else {
+      out += raw[i];
+      visibleCount += 1;
+      i += 1;
+    }
+  }
+
+  if (inBold) {
+    out += '**';
+  }
+  return out;
+}
+
+function TypingCaret({ colorClass = 'bg-emerald-500' }: { colorClass?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`ml-0.5 inline-block h-[1.05em] w-[2px] translate-y-[2px] animate-pulse rounded-full align-baseline ${colorClass}`}
+    />
+  );
+}
+
+function LiveAgentComposerBanner({
+  liveAgentState,
+  targetLabel,
+}: {
+  liveAgentState: LiveAgentState;
+  targetLabel: string;
+}) {
+  const isSubmitted = liveAgentState.stage === 'submitted';
+  const isClicking = liveAgentState.stage === 'clicking-submit';
+
+  const statusText =
+    liveAgentState.stage === 'typing-headline'
+      ? `AI Agent writing headline for ${targetLabel}...`
+      : liveAgentState.stage === 'typing-body'
+        ? `AI Agent writing for ${targetLabel}...`
+        : isClicking
+          ? `AI Agent submitting to ${targetLabel}...`
+          : `Posted live to ${targetLabel}`;
+
+  return (
+    <div
+      className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-[11.5px] transition-colors ${
+        isSubmitted
+          ? 'border-emerald-200 bg-[#ECFDF3] text-[#15803D]'
+          : 'border-[#E7ECEF] bg-[#F7FAF9] text-[#1A1D1F]'
+      }`}
+    >
+      <div className="inline-flex items-center gap-2 font-semibold">
+        {isSubmitted ? (
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#15803D]" />
+        ) : (
+          <span className="relative flex h-2.5 w-2.5 shrink-0">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+          </span>
+        )}
+        <span>{statusText}</span>
+      </div>
+
+      {liveAgentState.algorithmKeywordBadge && (
+        <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-emerald-200/80 bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#1F2937] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <Sparkles className="h-3 w-3 shrink-0 text-emerald-600" />
+          <span className="truncate">{liveAgentState.algorithmKeywordBadge}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+function LiveSubmitFooter({
+  platform,
+  liveAgentState,
+  buttonLabel,
+  submittedLabel,
+  buttonStyleClass,
+  helperNote,
+}: {
+  platform: PlatformKey;
+  liveAgentState: LiveAgentState;
+  buttonLabel: string;
+  submittedLabel: string;
+  buttonStyleClass: string;
+  helperNote: string;
+}) {
+  const isClicking = liveAgentState.stage === 'clicking-submit';
+  const isSubmitted = liveAgentState.stage === 'submitted';
+  const isReadyToSubmit = isClicking || isSubmitted;
+
+  return (
+    <div
+      data-live-submit-bar="true"
+      data-live-platform={platform}
+      className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-all duration-300 ${
+        isSubmitted
+          ? 'border-emerald-200 bg-[#ECFDF3]'
+          : isClicking
+            ? 'border-emerald-300 bg-[#F3FBF7]'
+            : 'border-[#E6E8EB] bg-[#F8F9FA]'
+      }`}
+    >
+      <div className="min-w-0 flex-1 text-[12px]">
+        {isSubmitted ? (
+          <div className="flex items-center gap-2 font-semibold text-[#15803D]">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#15803D]" />
+            <span>{submittedLabel}</span>
+          </div>
+        ) : (
+          <span className="text-[#5F6670]">
+            {isClicking ? 'AI Agent clicking Submit button...' : helperNote}
+          </span>
+        )}
+      </div>
+
+      {isSubmitted ? (
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#15803D] px-4 py-2 text-[12.5px] font-bold text-white shadow-sm">
+          <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+          <span>Submitted &amp; Live</span>
+        </span>
+      ) : (
+        <div className="relative inline-flex shrink-0">
+          <span
+            className={`inline-flex items-center gap-2 px-4 py-2 text-[13px] shadow-sm transition-all duration-200 ${buttonStyleClass} ${
+              isClicking
+                ? 'scale-95 ring-4 ring-emerald-400/40 brightness-95'
+                : isReadyToSubmit
+                  ? 'opacity-100'
+                  : 'opacity-85'
+            }`}
+          >
+            {isClicking ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Submitting...</span>
+              </>
+            ) : (
+              <>
+                <Send className="h-3.5 w-3.5" />
+                <span>{buttonLabel}</span>
+              </>
+            )}
+          </span>
+
+          {/* Animated AI Cursor clicking the Submit button */}
+          {isClicking && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-2.5 -right-2 z-10 flex items-center justify-center"
+            >
+              <span className="absolute h-7 w-7 animate-ping rounded-full bg-emerald-400/45" />
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                className="relative drop-shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+              >
+                <path
+                  d="M5 3L19 12.2L12.6 13.7L9.6 19.8L5 3Z"
+                  fill="#111111"
+                  stroke="#FFFFFF"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * Renders inline **bold** segments without ever leaking raw markdown asterisks.
  */
@@ -91,7 +310,8 @@ function renderInlineBold(text: string): ReactNode[] {
         </strong>
       );
     }
-    return <Fragment key={idx}>{part}</Fragment>;
+    const cleaned = part.replace(/\*\*/g, '');
+    return <Fragment key={idx}>{cleaned}</Fragment>;
   });
 }
 
@@ -103,17 +323,31 @@ function FormattedBody({
   paragraphClassName,
   headingClassName,
   detectUppercaseHeadings = false,
+  showCaret = false,
+  caretColorClass,
 }: {
   text: string;
   paragraphClassName: string;
   headingClassName?: string;
   detectUppercaseHeadings?: boolean;
+  showCaret?: boolean;
+  caretColorClass?: string;
 }) {
-  const blocks = text.trim().split(/\n\s*\n/);
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return showCaret ? (
+      <div className={paragraphClassName}>
+        <TypingCaret colorClass={caretColorClass} />
+      </div>
+    ) : null;
+  }
+
+  const blocks = trimmed.split(/\n\s*\n/);
 
   return (
     <div className="space-y-3">
       {blocks.map((block, blockIdx) => {
+        const isLastBlock = blockIdx === blocks.length - 1;
         const lines = block.split('\n');
         const firstLine = lines[0]?.trim() || '';
         const isHeadingBlock =
@@ -131,14 +365,23 @@ function FormattedBody({
             <div key={blockIdx} className="space-y-1.5">
               <div className={headingClassName || 'text-[13px] font-bold uppercase tracking-wide text-[#2D2D2D]'}>
                 {firstLine}
+                {showCaret && isLastBlock && restLines.length === 0 && (
+                  <TypingCaret colorClass={caretColorClass} />
+                )}
               </div>
               {restLines.length > 0 && (
                 <div className={paragraphClassName}>
-                  {restLines.map((line, lineIdx) => (
-                    <div key={lineIdx} className={line.trim().startsWith('•') ? 'pl-1' : ''}>
-                      {renderInlineBold(line)}
-                    </div>
-                  ))}
+                  {restLines.map((line, lineIdx) => {
+                    const isLastLine = isLastBlock && lineIdx === restLines.length - 1;
+                    return (
+                      <div key={lineIdx} className={line.trim().startsWith('•') ? 'pl-1' : ''}>
+                        {renderInlineBold(line)}
+                        {showCaret && isLastLine && (
+                          <TypingCaret colorClass={caretColorClass} />
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -147,9 +390,17 @@ function FormattedBody({
 
         return (
           <div key={blockIdx} className={paragraphClassName}>
-            {lines.map((line, lineIdx) => (
-              <div key={lineIdx}>{renderInlineBold(line)}</div>
-            ))}
+            {lines.map((line, lineIdx) => {
+              const isLastLine = isLastBlock && lineIdx === lines.length - 1;
+              return (
+                <div key={lineIdx}>
+                  {renderInlineBold(line)}
+                  {showCaret && isLastLine && (
+                    <TypingCaret colorClass={caretColorClass} />
+                  )}
+                </div>
+              );
+            })}
           </div>
         );
       })}
@@ -199,6 +450,7 @@ function RedditPostMockup({
   commentsCountOverride,
   topCommentOverride,
   compact = false,
+  liveAgentState,
 }: {
   draft: PlatformDraft;
   companyLogoWide: string;
@@ -208,17 +460,32 @@ function RedditPostMockup({
   commentsCountOverride?: number;
   topCommentOverride?: TopCommentOverride;
   compact?: boolean;
+  liveAgentState?: LiveAgentState;
 }) {
+  const isLive = Boolean(liveAgentState?.active);
   const selectedSub =
     draft.groups.find((g) => g.selected && g.name === 'r/HVAC') ||
     draft.groups.find((g) => g.selected && g.name === 'r/Plumbing') ||
     draft.groups.find((g) => g.selected) ||
     draft.groups[0];
   const subredditName = groupNameOverride || selectedSub?.name || 'r/HVAC';
-  const postedAt = postedAtOverride || '2h ago';
+  const postedAt = isLive
+    ? liveAgentState?.stage === 'submitted'
+      ? 'Just now · Live'
+      : 'Drafting now...'
+    : postedAtOverride || '2h ago';
   const upvotesCount = interactionsOverride ?? 64;
   const commentsCount = commentsCountOverride ?? 24;
   const payCompact = extractPaySnippet(draft).replace(/\s+/g, '');
+
+  const displayedHeadline = isLive
+    ? slicePlainText(draft.headline, liveAgentState!.headlineProgress)
+    : draft.headline;
+  const displayedBody = isLive
+    ? sliceMarkdownSafely(draft.body, liveAgentState!.bodyProgress)
+    : draft.body;
+  const showHeadlineCaret = isLive && liveAgentState?.stage === 'typing-headline';
+  const showBodyCaret = isLive && liveAgentState?.stage === 'typing-body';
 
   const commentAuthor = topCommentOverride?.author || 'u/FairfieldWrench';
   const commentHandle = topCommentOverride?.handle || 'CT S-2 Tech';
@@ -292,6 +559,13 @@ function RedditPostMockup({
         </div>
       </div>
 
+      {isLive && liveAgentState && (
+        <LiveAgentComposerBanner
+          liveAgentState={liveAgentState}
+          targetLabel={subredditName}
+        />
+      )}
+
       {/* Main Post Container */}
       <div className={compact ? 'p-4' : 'p-5'}>
         {/* Subreddit Header Row */}
@@ -322,8 +596,9 @@ function RedditPostMockup({
 
         {/* Post Title + Flair Pill */}
         <div className="mt-3">
-          <h3 className="text-[19px] leading-[1.3] font-bold tracking-[-0.01em] text-[#0F1A1C]">
-            {draft.headline}
+          <h3 className="min-h-[1.3em] text-[19px] leading-[1.3] font-bold tracking-[-0.01em] text-[#0F1A1C]">
+            {displayedHeadline}
+            {showHeadlineCaret && <TypingCaret colorClass="bg-[#FF4500]" />}
           </h3>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center rounded-full bg-[#0E6BB5]/10 px-2.5 py-0.5 text-[11.5px] font-semibold text-[#0E6BB5] ring-1 ring-[#0E6BB5]/20">
@@ -336,10 +611,12 @@ function RedditPostMockup({
         </div>
 
         {/* Clean Formatted Body Copy */}
-        <div className="mt-3.5">
+        <div className="mt-3.5 min-h-[28px]">
           <FormattedBody
-            text={draft.body}
+            text={displayedBody}
             paragraphClassName="text-[13.5px] leading-[1.58] text-[#1C282B] space-y-1"
+            showCaret={showBodyCaret}
+            caretColorClass="bg-[#FF4500]"
           />
         </div>
 
@@ -373,72 +650,86 @@ function RedditPostMockup({
           </div>
         </div>
 
-        {/* Authentic Reddit Bottom Action Pills */}
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-[12.5px] font-semibold text-[#0F1A1C]">
-          {/* Vote Pill */}
-          <div className="inline-flex items-center rounded-full bg-[#EAEDEF] px-2.5 py-1.5">
-            <svg width="15" height="15" viewBox="0 0 20 20" fill="#FF4500" aria-hidden="true">
-              <path d="M10 2.5L3 10.5H7.2V17.5H12.8V10.5H17L10 2.5Z" />
-            </svg>
-            <span className="mx-1.5 tabular-nums text-[#FF4500]">{upvotesCount}</span>
-            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="#576F76" strokeWidth="1.6" aria-hidden="true">
-              <path d="M10 17.5L17 9.5H12.8V2.5H7.2V9.5H3L10 17.5Z" />
-            </svg>
-          </div>
-
-          {/* Comments Pill */}
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAEDEF] px-3 py-1.5">
-            <MessageSquare className="h-3.5 w-3.5 text-[#33464C]" />
-            <span>
-              {commentsCount} {commentsCount === 1 ? 'Comment' : 'Comments'}
-            </span>
-          </div>
-
-          {/* Share Pill */}
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAEDEF] px-3 py-1.5">
-            <Share2 className="h-3.5 w-3.5 text-[#33464C]" />
-            <span>Share</span>
-          </div>
-
-          {/* Save Pill */}
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAEDEF] px-3 py-1.5">
-            <Bookmark className="h-3.5 w-3.5 text-[#33464C]" />
-            <span>Save</span>
-          </div>
-        </div>
-
-        {/* Pinned Top Comment */}
-        <div className="mt-4 border-t border-[#EDEFF1] pt-3.5">
-          <div className="flex items-start gap-2.5">
-            <div className="flex flex-col items-center">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E3EDF5] text-[11px] font-bold text-[#0E6BB5]">
-                {commentInitials}
+        {/* Live Composer Submit Bar OR Authentic Reddit Bottom Action Pills & Comment */}
+        {isLive && liveAgentState ? (
+          <LiveSubmitFooter
+            platform="reddit"
+            liveAgentState={liveAgentState}
+            buttonLabel={`Post to ${subredditName}`}
+            submittedLabel={`✓ Submitted & Live on Reddit (${subredditName})!`}
+            buttonStyleClass="rounded-full bg-[#FF4500] font-bold text-white"
+            helperNote={`Ready to publish to ${subredditName} + selected CT subreddits`}
+          />
+        ) : (
+          <>
+            {/* Authentic Reddit Bottom Action Pills */}
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-[12.5px] font-semibold text-[#0F1A1C]">
+              {/* Vote Pill */}
+              <div className="inline-flex items-center rounded-full bg-[#EAEDEF] px-2.5 py-1.5">
+                <svg width="15" height="15" viewBox="0 0 20 20" fill="#FF4500" aria-hidden="true">
+                  <path d="M10 2.5L3 10.5H7.2V17.5H12.8V10.5H17L10 2.5Z" />
+                </svg>
+                <span className="mx-1.5 tabular-nums text-[#FF4500]">{upvotesCount}</span>
+                <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="#576F76" strokeWidth="1.6" aria-hidden="true">
+                  <path d="M10 17.5L17 9.5H12.8V2.5H7.2V9.5H3L10 17.5Z" />
+                </svg>
               </div>
-              <div className="mt-1.5 h-9 w-[2px] rounded-full bg-[#E5EBEE]" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
-                <span className="font-bold text-[#0F1A1C]">{commentAuthor}</span>
-                {commentHandle && (
-                  <span className="rounded bg-[#E8F5E9] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#1B5E20]">
-                    {commentHandle}
-                  </span>
-                )}
-                <span className="text-[#576F76]">• {commentTimestamp}</span>
-              </div>
-              <p className="mt-1 text-[13px] leading-[1.48] text-[#1C282B]">
-                {commentText}
-              </p>
-              <div className="mt-1.5 flex items-center gap-3 text-[11.5px] font-semibold text-[#576F76]">
-                <span className="inline-flex items-center gap-1 text-[#0F1A1C]">
-                  <span className="text-[#FF4500]">▲</span> 19 <span>▼</span>
+
+              {/* Comments Pill */}
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAEDEF] px-3 py-1.5">
+                <MessageSquare className="h-3.5 w-3.5 text-[#33464C]" />
+                <span>
+                  {commentsCount} {commentsCount === 1 ? 'Comment' : 'Comments'}
                 </span>
-                <span>Reply</span>
+              </div>
+
+              {/* Share Pill */}
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAEDEF] px-3 py-1.5">
+                <Share2 className="h-3.5 w-3.5 text-[#33464C]" />
                 <span>Share</span>
               </div>
+
+              {/* Save Pill */}
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAEDEF] px-3 py-1.5">
+                <Bookmark className="h-3.5 w-3.5 text-[#33464C]" />
+                <span>Save</span>
+              </div>
             </div>
-          </div>
-        </div>
+
+            {/* Pinned Top Comment */}
+            <div className="mt-4 border-t border-[#EDEFF1] pt-3.5">
+              <div className="flex items-start gap-2.5">
+                <div className="flex flex-col items-center">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E3EDF5] text-[11px] font-bold text-[#0E6BB5]">
+                    {commentInitials}
+                  </div>
+                  <div className="mt-1.5 h-9 w-[2px] rounded-full bg-[#E5EBEE]" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+                    <span className="font-bold text-[#0F1A1C]">{commentAuthor}</span>
+                    {commentHandle && (
+                      <span className="rounded bg-[#E8F5E9] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#1B5E20]">
+                        {commentHandle}
+                      </span>
+                    )}
+                    <span className="text-[#576F76]">• {commentTimestamp}</span>
+                  </div>
+                  <p className="mt-1 text-[13px] leading-[1.48] text-[#1C282B]">
+                    {commentText}
+                  </p>
+                  <div className="mt-1.5 flex items-center gap-3 text-[11.5px] font-semibold text-[#576F76]">
+                    <span className="inline-flex items-center gap-1 text-[#0F1A1C]">
+                      <span className="text-[#FF4500]">▲</span> 19 <span>▼</span>
+                    </span>
+                    <span>Reply</span>
+                    <span>Share</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -457,6 +748,7 @@ function FacebookPostMockup({
   commentsCountOverride,
   topCommentOverride,
   compact = false,
+  liveAgentState,
 }: {
   draft: PlatformDraft;
   companyLogoWide: string;
@@ -467,7 +759,9 @@ function FacebookPostMockup({
   commentsCountOverride?: number;
   topCommentOverride?: TopCommentOverride;
   compact?: boolean;
+  liveAgentState?: LiveAgentState;
 }) {
+  const isLive = Boolean(liveAgentState?.active);
   const selectedGroup =
     draft.groups.find((g) => g.selected && g.id === 'fb-shelton-community') ||
     draft.groups.find((g) => g.selected) ||
@@ -480,9 +774,13 @@ function FacebookPostMockup({
   const membersText = groupNameOverride
     ? formatGroupMembersLabel(groupNameOverride, defaultMembers)
     : defaultMembers;
-  const postedAt = postedAtOverride
-    ? postedAtOverride.replace(/\s*ago$/i, '').trim()
-    : '2h';
+  const postedAt = isLive
+    ? liveAgentState?.stage === 'submitted'
+      ? 'Just now · Live'
+      : 'Drafting now...'
+    : postedAtOverride
+      ? postedAtOverride.replace(/\s*ago$/i, '').trim()
+      : '2h';
   const reactionsCount = interactionsOverride ?? 47;
   const commentsCount = commentsCountOverride ?? 19;
   const sharesCount =
@@ -491,6 +789,15 @@ function FacebookPostMockup({
       : 11;
   const payRange = extractPaySnippet(draft);
   const roleTitle = extractRoleTitle(draft);
+
+  const displayedHeadline = isLive
+    ? slicePlainText(draft.headline, liveAgentState!.headlineProgress)
+    : draft.headline;
+  const displayedBody = isLive
+    ? sliceMarkdownSafely(draft.body, liveAgentState!.bodyProgress)
+    : draft.body;
+  const showHeadlineCaret = isLive && liveAgentState?.stage === 'typing-headline';
+  const showBodyCaret = isLive && liveAgentState?.stage === 'typing-body';
 
   const commentInitials = topCommentOverride
     ? getAuthorInitials(topCommentOverride.author)
@@ -543,6 +850,13 @@ function FacebookPostMockup({
         </span>
       </div>
 
+      {isLive && liveAgentState && (
+        <LiveAgentComposerBanner
+          liveAgentState={liveAgentState}
+          targetLabel={groupName}
+        />
+      )}
+
       {/* Author Row */}
       <div className="flex items-center justify-between gap-3 px-4 pt-3.5">
         <div className="flex items-center gap-2.5">
@@ -576,10 +890,20 @@ function FacebookPostMockup({
 
       {/* Post Copy */}
       <div className="px-4 pt-3 pb-3.5">
-        <FormattedBody
-          text={draft.body}
-          paragraphClassName="text-[14px] leading-[1.48] text-[#050505] space-y-1"
-        />
+        {isLive && (
+          <p className="mb-2 min-h-[1.35em] text-[14.5px] font-bold leading-[1.4] text-[#050505]">
+            {displayedHeadline}
+            {showHeadlineCaret && <TypingCaret colorClass="bg-[#1877F2]" />}
+          </p>
+        )}
+        <div className={isLive ? 'min-h-[24px]' : ''}>
+          <FormattedBody
+            text={displayedBody}
+            paragraphClassName="text-[14px] leading-[1.48] text-[#050505] space-y-1"
+            showCaret={showBodyCaret}
+            caretColorClass="bg-[#1877F2]"
+          />
+        </div>
       </div>
 
       {/* Crisp Branded MVP Hiring Graphic Card Embedded Inside Facebook Post */}
@@ -626,80 +950,96 @@ function FacebookPostMockup({
         </div>
       </div>
 
-      {/* Authentic Facebook Reaction Summary Bar */}
-      <div className="flex items-center justify-between px-4 py-2.5 text-[13px] text-[#65676B]">
-        <div className="flex items-center gap-1.5">
-          <div className="flex -space-x-1">
-            <span className="flex h-[19px] w-[19px] items-center justify-center rounded-full bg-[#1877F2] text-white ring-2 ring-white">
-              <ThumbsUp className="h-2.5 w-2.5 fill-white" />
-            </span>
-            <span className="flex h-[19px] w-[19px] items-center justify-center rounded-full bg-[#F33E58] text-[10px] text-white ring-2 ring-white">
-              ❤
-            </span>
-          </div>
-          <span className="tabular-nums">{reactionsCount}</span>
+      {/* Live Composer Submit Bar OR Authentic Facebook Reaction & Comment Footer */}
+      {isLive && liveAgentState ? (
+        <div className="px-4 pb-4">
+          <LiveSubmitFooter
+            platform="facebook"
+            liveAgentState={liveAgentState}
+            buttonLabel={`Post to ${groupName}`}
+            submittedLabel={`✓ Submitted & Live on Facebook (${groupName})!`}
+            buttonStyleClass="rounded-lg bg-[#1877F2] font-bold text-white"
+            helperNote={`Auto-queuing across ${draft.groups.filter((g) => g.selected).length} verified CT Facebook groups`}
+          />
         </div>
-        <div className="flex items-center gap-3 text-[12.5px]">
-          <span>
-            {commentsCount} {commentsCount === 1 ? 'Comment' : 'Comments'}
-          </span>
-          <span>{sharesCount} Shares</span>
-        </div>
-      </div>
-
-      {/* Action Buttons Row */}
-      <div className="mx-4 grid grid-cols-3 border-y border-[#E4E6EB] py-1 text-[13.5px] font-semibold text-[#65676B]">
-        <div className="flex items-center justify-center gap-2 rounded-md py-1.5">
-          <ThumbsUp className="h-4 w-4" />
-          <span>Like</span>
-        </div>
-        <div className="flex items-center justify-center gap-2 rounded-md py-1.5">
-          <MessageCircle className="h-4 w-4" />
-          <span>Comment</span>
-        </div>
-        <div className="flex items-center justify-center gap-2 rounded-md py-1.5">
-          <Share2 className="h-4 w-4" />
-          <span>Share</span>
-        </div>
-      </div>
-
-      {/* Realistic Local Facebook Comment */}
-      <div className="px-4 py-3.5">
-        <div className="flex items-start gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#6366F1] text-[11.5px] font-bold text-white">
-            {commentInitials}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="relative inline-block max-w-full rounded-2xl bg-[#F0F2F5] px-3.5 py-2">
-              <div className="text-[12.5px] font-semibold text-[#050505]">
-                {commentAuthor}
-              </div>
-              <p className="mt-0.5 text-[13.5px] leading-[1.4] text-[#050505]">
-                {topCommentOverride ? (
-                  renderTextWithMentions(topCommentOverride.text)
-                ) : (
-                  <>
-                    Tagging my brother{' '}
-                    <span className="font-semibold text-[#1877F2]">@Mike Russo</span>!! Right down
-                    Route 8 in Trumbull — family owned!
-                  </>
-                )}
-              </p>
-              <span className="absolute -right-2 -bottom-2 flex items-center gap-0.5 rounded-full bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-[#65676B] shadow-sm ring-1 ring-black/5">
-                <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#1877F2] text-white">
-                  <ThumbsUp className="h-2 w-2 fill-white" />
+      ) : (
+        <>
+          {/* Authentic Facebook Reaction Summary Bar */}
+          <div className="flex items-center justify-between px-4 py-2.5 text-[13px] text-[#65676B]">
+            <div className="flex items-center gap-1.5">
+              <div className="flex -space-x-1">
+                <span className="flex h-[19px] w-[19px] items-center justify-center rounded-full bg-[#1877F2] text-white ring-2 ring-white">
+                  <ThumbsUp className="h-2.5 w-2.5 fill-white" />
                 </span>
-                <span>6</span>
-              </span>
+                <span className="flex h-[19px] w-[19px] items-center justify-center rounded-full bg-[#F33E58] text-[10px] text-white ring-2 ring-white">
+                  ❤
+                </span>
+              </div>
+              <span className="tabular-nums">{reactionsCount}</span>
             </div>
-            <div className="mt-1.5 flex items-center gap-3 pl-3 text-[11.5px] font-semibold text-[#65676B]">
-              <span className="font-normal">{commentTimestamp}</span>
-              <span>Like</span>
-              <span>Reply</span>
+            <div className="flex items-center gap-3 text-[12.5px]">
+              <span>
+                {commentsCount} {commentsCount === 1 ? 'Comment' : 'Comments'}
+              </span>
+              <span>{sharesCount} Shares</span>
             </div>
           </div>
-        </div>
-      </div>
+
+          {/* Action Buttons Row */}
+          <div className="mx-4 grid grid-cols-3 border-y border-[#E4E6EB] py-1 text-[13.5px] font-semibold text-[#65676B]">
+            <div className="flex items-center justify-center gap-2 rounded-md py-1.5">
+              <ThumbsUp className="h-4 w-4" />
+              <span>Like</span>
+            </div>
+            <div className="flex items-center justify-center gap-2 rounded-md py-1.5">
+              <MessageCircle className="h-4 w-4" />
+              <span>Comment</span>
+            </div>
+            <div className="flex items-center justify-center gap-2 rounded-md py-1.5">
+              <Share2 className="h-4 w-4" />
+              <span>Share</span>
+            </div>
+          </div>
+
+          {/* Realistic Local Facebook Comment */}
+          <div className="px-4 py-3.5">
+            <div className="flex items-start gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#6366F1] text-[11.5px] font-bold text-white">
+                {commentInitials}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="relative inline-block max-w-full rounded-2xl bg-[#F0F2F5] px-3.5 py-2">
+                  <div className="text-[12.5px] font-semibold text-[#050505]">
+                    {commentAuthor}
+                  </div>
+                  <p className="mt-0.5 text-[13.5px] leading-[1.4] text-[#050505]">
+                    {topCommentOverride ? (
+                      renderTextWithMentions(topCommentOverride.text)
+                    ) : (
+                      <>
+                        Tagging my brother{' '}
+                        <span className="font-semibold text-[#1877F2]">@Mike Russo</span>!! Right down
+                        Route 8 in Trumbull — family owned!
+                      </>
+                    )}
+                  </p>
+                  <span className="absolute -right-2 -bottom-2 flex items-center gap-0.5 rounded-full bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-[#65676B] shadow-sm ring-1 ring-black/5">
+                    <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#1877F2] text-white">
+                      <ThumbsUp className="h-2 w-2 fill-white" />
+                    </span>
+                    <span>6</span>
+                  </span>
+                </div>
+                <div className="mt-1.5 flex items-center gap-3 pl-3 text-[11.5px] font-semibold text-[#65676B]">
+                  <span className="font-normal">{commentTimestamp}</span>
+                  <span>Like</span>
+                  <span>Reply</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -713,17 +1053,29 @@ function IndeedPostMockup({
   groupNameOverride,
   postedAtOverride,
   compact = false,
+  liveAgentState,
 }: {
   draft: PlatformDraft;
   companyLogoSquare: string;
   groupNameOverride?: string;
   postedAtOverride?: string;
   compact?: boolean;
+  liveAgentState?: LiveAgentState;
 }) {
+  const isLive = Boolean(liveAgentState?.active);
   const payRange = extractPaySnippet(draft).replace('/hr', ' an hour');
   const feedPillLabel = groupNameOverride
     ? groupNameOverride.replace(/^Indeed\s*·\s*/i, '')
     : 'Jobs in Trumbull, CT 06611';
+
+  const displayedHeadline = isLive
+    ? slicePlainText(draft.headline, liveAgentState!.headlineProgress)
+    : draft.headline;
+  const displayedBody = isLive
+    ? sliceMarkdownSafely(draft.body, liveAgentState!.bodyProgress)
+    : draft.body;
+  const showHeadlineCaret = isLive && liveAgentState?.stage === 'typing-headline';
+  const showBodyCaret = isLive && liveAgentState?.stage === 'typing-body';
 
   const benefits = [
     '401(k) matching',
@@ -810,6 +1162,13 @@ function IndeedPostMockup({
         </div>
       </div>
 
+      {isLive && liveAgentState && (
+        <LiveAgentComposerBanner
+          liveAgentState={liveAgentState}
+          targetLabel="Indeed · Trumbull 06611"
+        />
+      )}
+
       {/* Job Header Card */}
       <div className={`border-b border-[#E4E2E0] ${compact ? 'p-4' : 'p-5'}`}>
         <div className="flex items-start gap-3.5">
@@ -823,8 +1182,9 @@ function IndeedPostMockup({
           </div>
 
           <div className="min-w-0 flex-1">
-            <h3 className="text-[19px] leading-[1.28] font-bold text-[#2D2D2D]">
-              {draft.headline}
+            <h3 className="min-h-[1.3em] text-[19px] leading-[1.28] font-bold text-[#2D2D2D]">
+              {displayedHeadline}
+              {showHeadlineCaret && <TypingCaret colorClass="bg-[#2557A7]" />}
             </h3>
 
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px]">
@@ -906,12 +1266,16 @@ function IndeedPostMockup({
           <h4 className="mb-3 text-[15px] font-bold text-[#2D2D2D]">
             Full job description
           </h4>
-          <FormattedBody
-            text={draft.body}
-            detectUppercaseHeadings
-            headingClassName="text-[12.5px] font-bold uppercase tracking-wide text-[#0E6BB5]"
-            paragraphClassName="text-[13.5px] leading-[1.55] text-[#2D2D2D] space-y-1"
-          />
+          <div className={isLive ? 'min-h-[28px]' : ''}>
+            <FormattedBody
+              text={displayedBody}
+              detectUppercaseHeadings
+              headingClassName="text-[12.5px] font-bold uppercase tracking-wide text-[#0E6BB5]"
+              paragraphClassName="text-[13.5px] leading-[1.55] text-[#2D2D2D] space-y-1"
+              showCaret={showBodyCaret}
+              caretColorClass="bg-[#2557A7]"
+            />
+          </div>
         </div>
 
         {/* Application Questions Box */}
@@ -940,6 +1304,17 @@ function IndeedPostMockup({
               </li>
             ))}
           </ul>
+
+          {isLive && liveAgentState && (
+            <LiveSubmitFooter
+              platform="indeed"
+              liveAgentState={liveAgentState}
+              buttonLabel="Publish Job on Indeed"
+              submittedLabel="✓ Submitted & Live on Indeed (Trumbull 06611)!"
+              buttonStyleClass="rounded-lg bg-[#2557A7] font-bold text-white"
+              helperNote="Quick-Apply CT license gate & salary index ready to publish"
+            />
+          )}
         </div>
       </div>
     </div>
@@ -959,6 +1334,7 @@ function LinkedInPostMockup({
   commentsCountOverride,
   topCommentOverride,
   compact = false,
+  liveAgentState,
 }: {
   draft: PlatformDraft;
   companyLogoWide: string;
@@ -969,21 +1345,36 @@ function LinkedInPostMockup({
   commentsCountOverride?: number;
   topCommentOverride?: TopCommentOverride;
   compact?: boolean;
+  liveAgentState?: LiveAgentState;
 }) {
+  const isLive = Boolean(liveAgentState?.active);
   const roleTitle = extractRoleTitle(draft);
   const payRange = extractPaySnippet(draft);
   const feedContextLabel = groupNameOverride
     ? groupNameOverride.replace(/^LinkedIn\s*·\s*/i, '')
     : 'MVP Plumbing & Heating · Trumbull, CT';
-  const postedAt = postedAtOverride
-    ? postedAtOverride.replace(/\s*ago$/i, '').trim()
-    : '3h';
+  const postedAt = isLive
+    ? liveAgentState?.stage === 'submitted'
+      ? 'Just now · Live'
+      : 'Drafting now...'
+    : postedAtOverride
+      ? postedAtOverride.replace(/\s*ago$/i, '').trim()
+      : '3h';
   const reactionsCount = interactionsOverride ?? 53;
   const commentsCount = commentsCountOverride ?? 8;
   const repostsCount =
     interactionsOverride !== undefined
       ? Math.max(2, Math.round(interactionsOverride * 0.11))
       : 6;
+
+  const displayedHeadline = isLive
+    ? slicePlainText(draft.headline, liveAgentState!.headlineProgress)
+    : draft.headline;
+  const displayedBody = isLive
+    ? sliceMarkdownSafely(draft.body, liveAgentState!.bodyProgress)
+    : draft.body;
+  const showHeadlineCaret = isLive && liveAgentState?.stage === 'typing-headline';
+  const showBodyCaret = isLive && liveAgentState?.stage === 'typing-body';
 
   return (
     <div
@@ -1021,6 +1412,13 @@ function LinkedInPostMockup({
           <span>{feedContextLabel}</span>
         </div>
       </div>
+
+      {isLive && liveAgentState && (
+        <LiveAgentComposerBanner
+          liveAgentState={liveAgentState}
+          targetLabel="LinkedIn Feed"
+        />
+      )}
 
       {/* Author Row */}
       <div
@@ -1061,11 +1459,21 @@ function LinkedInPostMockup({
 
       {/* Founder Post Copy */}
       <div className={compact ? 'px-4 pt-3 pb-3.5' : 'px-5 pt-3.5 pb-4'}>
-        <FormattedBody
-          text={draft.body}
-          paragraphClassName="text-[14px] leading-[1.52] text-[#191919] space-y-1"
-        />
-        {draft.hashtagsOrTags.length > 0 && (
+        {isLive && (
+          <p className="mb-2.5 min-h-[1.35em] text-[14.5px] font-bold leading-[1.42] text-[#191919]">
+            {displayedHeadline}
+            {showHeadlineCaret && <TypingCaret colorClass="bg-[#0A66C2]" />}
+          </p>
+        )}
+        <div className={isLive ? 'min-h-[24px]' : ''}>
+          <FormattedBody
+            text={displayedBody}
+            paragraphClassName="text-[14px] leading-[1.52] text-[#191919] space-y-1"
+            showCaret={showBodyCaret}
+            caretColorClass="bg-[#0A66C2]"
+          />
+        </div>
+        {draft.hashtagsOrTags.length > 0 && (!isLive || (liveAgentState?.bodyProgress ?? 0) > 0.85) && (
           <div className="mt-3 flex flex-wrap gap-x-2 gap-y-1 text-[13px] font-semibold text-[#0A66C2]">
             {draft.hashtagsOrTags.map((tag) => (
               <span key={tag}>{tag.startsWith('#') ? tag : `#${tag.replace(/\s+/g, '')}`}</span>
@@ -1110,95 +1518,111 @@ function LinkedInPostMockup({
         </div>
       </div>
 
-      {/* LinkedIn Reaction Summary Row */}
-      <div
-        className={`flex items-center justify-between py-2.5 text-[12px] text-[#666666] ${
-          compact ? 'px-4' : 'px-5'
-        }`}
-      >
-        <div className="flex items-center gap-1.5">
-          <div className="flex -space-x-1">
-            <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#378FE9] text-[10px] text-white ring-2 ring-white">
-              👍
-            </span>
-            <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#6DAE4F] text-[10px] text-white ring-2 ring-white">
-              👏
-            </span>
-            <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#F5BB5C] text-[10px] text-white ring-2 ring-white">
-              💡
-            </span>
-          </div>
-          <span className="tabular-nums font-medium">{reactionsCount}</span>
+      {/* Live Composer Submit Bar OR Authentic LinkedIn Reaction & Action Bar */}
+      {isLive && liveAgentState ? (
+        <div className={compact ? 'px-4 pb-4' : 'px-5 pb-5'}>
+          <LiveSubmitFooter
+            platform="linkedin"
+            liveAgentState={liveAgentState}
+            buttonLabel="Post to LinkedIn Feed"
+            submittedLabel="✓ Submitted & Live on LinkedIn!"
+            buttonStyleClass="rounded-full bg-[#0A66C2] font-semibold text-white"
+            helperNote="Founder post + Job Link pinned in Comment #1 (zero outbound link penalty)"
+          />
         </div>
-        <div className="flex items-center gap-2">
-          <span>
-            {commentsCount} {commentsCount === 1 ? 'comment' : 'comments'}
-          </span>
-          <span>•</span>
-          <span>{repostsCount} reposts</span>
-        </div>
-      </div>
-
-      {/* LinkedIn Action Bar */}
-      <div className="mx-4 grid grid-cols-4 border-t border-[#EBEBEB] py-1.5 text-[13px] font-semibold text-[#666666]">
-        <div className="flex items-center justify-center gap-1.5 rounded py-1.5">
-          <ThumbsUp className="h-4 w-4" />
-          <span>Like</span>
-        </div>
-        <div className="flex items-center justify-center gap-1.5 rounded py-1.5">
-          <MessageSquare className="h-4 w-4" />
-          <span>Comment</span>
-        </div>
-        <div className="flex items-center justify-center gap-1.5 rounded py-1.5">
-          <Repeat2 className="h-4 w-4" />
-          <span>Repost</span>
-        </div>
-        <div className="flex items-center justify-center gap-1.5 rounded py-1.5">
-          <Send className="h-4 w-4" />
-          <span>Send</span>
-        </div>
-      </div>
-
-      {/* Optional Real Top Comment when rendered inside Activity */}
-      {topCommentOverride && (
-        <div
-          className={`border-t border-[#EBEBEB] py-3.5 ${
-            compact ? 'px-4' : 'px-5'
-          }`}
-        >
-          <div className="flex items-start gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0A66C2]/12 text-[11.5px] font-bold text-[#0A66C2]">
-              {getAuthorInitials(topCommentOverride.author)}
+      ) : (
+        <>
+          {/* LinkedIn Reaction Summary Row */}
+          <div
+            className={`flex items-center justify-between py-2.5 text-[12px] text-[#666666] ${
+              compact ? 'px-4' : 'px-5'
+            }`}
+          >
+            <div className="flex items-center gap-1.5">
+              <div className="flex -space-x-1">
+                <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#378FE9] text-[10px] text-white ring-2 ring-white">
+                  👍
+                </span>
+                <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#6DAE4F] text-[10px] text-white ring-2 ring-white">
+                  👏
+                </span>
+                <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#F5BB5C] text-[10px] text-white ring-2 ring-white">
+                  💡
+                </span>
+              </div>
+              <span className="tabular-nums font-medium">{reactionsCount}</span>
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="rounded-lg rounded-tl-none bg-[#F2F2F2] px-3.5 py-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="truncate text-[13px] font-semibold text-[#191919]">
-                      {topCommentOverride.author}
-                    </div>
-                    {topCommentOverride.handle && (
-                      <div className="truncate text-[11.5px] text-[#666666]">
-                        {topCommentOverride.handle}
-                      </div>
-                    )}
-                  </div>
-                  <span className="shrink-0 text-[11.5px] text-[#666666]">
-                    {topCommentOverride.timestamp || '1d'}
-                  </span>
+            <div className="flex items-center gap-2">
+              <span>
+                {commentsCount} {commentsCount === 1 ? 'comment' : 'comments'}
+              </span>
+              <span>•</span>
+              <span>{repostsCount} reposts</span>
+            </div>
+          </div>
+
+          {/* LinkedIn Action Bar */}
+          <div className="mx-4 grid grid-cols-4 border-t border-[#EBEBEB] py-1.5 text-[13px] font-semibold text-[#666666]">
+            <div className="flex items-center justify-center gap-1.5 rounded py-1.5">
+              <ThumbsUp className="h-4 w-4" />
+              <span>Like</span>
+            </div>
+            <div className="flex items-center justify-center gap-1.5 rounded py-1.5">
+              <MessageSquare className="h-4 w-4" />
+              <span>Comment</span>
+            </div>
+            <div className="flex items-center justify-center gap-1.5 rounded py-1.5">
+              <Repeat2 className="h-4 w-4" />
+              <span>Repost</span>
+            </div>
+            <div className="flex items-center justify-center gap-1.5 rounded py-1.5">
+              <Send className="h-4 w-4" />
+              <span>Send</span>
+            </div>
+          </div>
+
+          {/* Optional Real Top Comment when rendered inside Activity */}
+          {topCommentOverride && (
+            <div
+              className={`border-t border-[#EBEBEB] py-3.5 ${
+                compact ? 'px-4' : 'px-5'
+              }`}
+            >
+              <div className="flex items-start gap-2.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0A66C2]/12 text-[11.5px] font-bold text-[#0A66C2]">
+                  {getAuthorInitials(topCommentOverride.author)}
                 </div>
-                <p className="mt-1.5 text-[13px] leading-[1.45] text-[#191919]">
-                  {topCommentOverride.text}
-                </p>
-              </div>
-              <div className="mt-1 flex items-center gap-3 pl-2 text-[11.5px] font-semibold text-[#666666]">
-                <span>Like</span>
-                <span>•</span>
-                <span>Reply</span>
+                <div className="min-w-0 flex-1">
+                  <div className="rounded-lg rounded-tl-none bg-[#F2F2F2] px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate text-[13px] font-semibold text-[#191919]">
+                          {topCommentOverride.author}
+                        </div>
+                        {topCommentOverride.handle && (
+                          <div className="truncate text-[11.5px] text-[#666666]">
+                            {topCommentOverride.handle}
+                          </div>
+                        )}
+                      </div>
+                      <span className="shrink-0 text-[11.5px] text-[#666666]">
+                        {topCommentOverride.timestamp || '1d'}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-[13px] leading-[1.45] text-[#191919]">
+                      {topCommentOverride.text}
+                    </p>
+                  </div>
+                  <div className="mt-1 flex items-center gap-3 pl-2 text-[11.5px] font-semibold text-[#666666]">
+                    <span>Like</span>
+                    <span>•</span>
+                    <span>Reply</span>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -1213,19 +1637,35 @@ function LocalCraigslistPostMockup({
   groupNameOverride,
   postedAtOverride,
   compact = false,
+  liveAgentState,
 }: {
   draft: PlatformDraft;
   companyLogoWide: string;
   groupNameOverride?: string;
   postedAtOverride?: string;
   compact?: boolean;
+  liveAgentState?: LiveAgentState;
 }) {
+  const isLive = Boolean(liveAgentState?.active);
   const payRange = extractPaySnippet(draft);
-  const postedLabel = postedAtOverride
-    ? /^posted\s/i.test(postedAtOverride)
-      ? postedAtOverride
-      : `posted ${postedAtOverride}`
-    : 'posted 2 hours ago';
+  const postedLabel = isLive
+    ? liveAgentState?.stage === 'submitted'
+      ? 'posted just now · live'
+      : 'drafting listing...'
+    : postedAtOverride
+      ? /^posted\s/i.test(postedAtOverride)
+        ? postedAtOverride
+        : `posted ${postedAtOverride}`
+      : 'posted 2 hours ago';
+
+  const displayedHeadline = isLive
+    ? slicePlainText(draft.headline, liveAgentState!.headlineProgress)
+    : draft.headline;
+  const displayedBody = isLive
+    ? sliceMarkdownSafely(draft.body, liveAgentState!.bodyProgress)
+    : draft.body;
+  const showHeadlineCaret = isLive && liveAgentState?.stage === 'typing-headline';
+  const showBodyCaret = isLive && liveAgentState?.stage === 'typing-body';
 
   return (
     <div
@@ -1255,6 +1695,13 @@ function LocalCraigslistPostMockup({
         </span>
       </div>
 
+      {isLive && liveAgentState && (
+        <LiveAgentComposerBanner
+          liveAgentState={liveAgentState}
+          targetLabel="Fairfield County CT & Trade Boards"
+        />
+      )}
+
       {/* Main Listing Content */}
       <div className={compact ? 'p-4' : 'p-5'}>
         {/* Reply Button + Favorite + Meta Row */}
@@ -1279,9 +1726,15 @@ function LocalCraigslistPostMockup({
         </div>
 
         {/* Listing Headline */}
-        <h3 className="mt-4 text-[19px] leading-[1.3] font-bold text-[#222222]">
-          {draft.headline}{' '}
-          <span className="text-[15px] font-normal text-[#555555]">(Trumbull, CT)</span>
+        <h3 className="mt-4 min-h-[1.3em] text-[19px] leading-[1.3] font-bold text-[#222222]">
+          {displayedHeadline}
+          {showHeadlineCaret && <TypingCaret colorClass="bg-[#2E7D32]" />}
+          {(!isLive || (liveAgentState?.headlineProgress ?? 0) >= 0.95) && (
+            <>
+              {' '}
+              <span className="text-[15px] font-normal text-[#555555]">(Trumbull, CT)</span>
+            </>
+          )}
         </h3>
 
         {/* Branded MVP Company Card at Top of Listing */}
@@ -1312,12 +1765,14 @@ function LocalCraigslistPostMockup({
         {/* 2-Column Classic Craigslist Body + Right Attributes Box */}
         <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-12">
           {/* Left: Clean Listing Copy */}
-          <div className="md:col-span-7">
+          <div className="min-h-[28px] md:col-span-7">
             <FormattedBody
-              text={draft.body}
+              text={displayedBody}
               detectUppercaseHeadings
               headingClassName="text-[12.5px] font-bold uppercase tracking-wide text-[#0E6BB5]"
               paragraphClassName="text-[13.5px] leading-[1.56] text-[#222222] space-y-1"
+              showCaret={showBodyCaret}
+              caretColorClass="bg-[#2E7D32]"
             />
           </div>
 
@@ -1359,6 +1814,17 @@ function LocalCraigslistPostMockup({
             </div>
           </div>
         </div>
+
+        {isLive && liveAgentState && (
+          <LiveSubmitFooter
+            platform="local"
+            liveAgentState={liveAgentState}
+            buttonLabel="Publish to Fairfield County CT"
+            submittedLabel="✓ Submitted & Live on Fairfield County CT & Trade Boards!"
+            buttonStyleClass="rounded bg-[#2E7D32] font-bold text-white"
+            helperNote="Publishing to Craigslist Fairfield CT + CHCC + Porter & Chester / Lincoln Tech"
+          />
+        )}
       </div>
     </div>
   );
@@ -1374,6 +1840,7 @@ export function PlatformPostMockup({
   commentsCountOverride,
   topCommentOverride,
   compact = false,
+  liveAgentState,
 }: PlatformPostMockupProps) {
   switch (draft.platform) {
     case 'reddit':
@@ -1387,6 +1854,7 @@ export function PlatformPostMockup({
           commentsCountOverride={commentsCountOverride}
           topCommentOverride={topCommentOverride}
           compact={compact}
+          liveAgentState={liveAgentState}
         />
       );
     case 'facebook':
@@ -1401,6 +1869,7 @@ export function PlatformPostMockup({
           commentsCountOverride={commentsCountOverride}
           topCommentOverride={topCommentOverride}
           compact={compact}
+          liveAgentState={liveAgentState}
         />
       );
     case 'indeed':
@@ -1411,6 +1880,7 @@ export function PlatformPostMockup({
           groupNameOverride={groupNameOverride}
           postedAtOverride={postedAtOverride}
           compact={compact}
+          liveAgentState={liveAgentState}
         />
       );
     case 'linkedin':
@@ -1425,6 +1895,7 @@ export function PlatformPostMockup({
           commentsCountOverride={commentsCountOverride}
           topCommentOverride={topCommentOverride}
           compact={compact}
+          liveAgentState={liveAgentState}
         />
       );
     case 'local':
@@ -1435,6 +1906,7 @@ export function PlatformPostMockup({
           groupNameOverride={groupNameOverride}
           postedAtOverride={postedAtOverride}
           compact={compact}
+          liveAgentState={liveAgentState}
         />
       );
   }

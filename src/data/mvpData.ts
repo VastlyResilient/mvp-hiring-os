@@ -1415,166 +1415,166 @@ export const INITIAL_TASKS: TodoTask[] = [
 ];
 
 export const LIGHTBULB_GUIDES: Record<string, LightBulbGuide> = {
-  studio: {
-    tabId: 'studio',
-    screenName: 'Job Studio · Auto-Distribute',
-    headline: 'Turn 1 LinkedIn Job Post into Platform-Perfect Local Campaigns',
+  pulse: {
+    tabId: 'pulse',
+    screenName: 'Dashboard · Hiring Week Command Center',
+    headline: 'Your 30-Second Hiring Week Snapshot — Automated Search, Reach & Top Techs',
     summary:
-      'Instead of copy-pasting the same stiff job ad everywhere (which gets ignored or removed by moderators), paste your LinkedIn job description once here. Our AI agents automatically rewrite it for each platform’s algorithm and match it to real Trumbull, Shelton, Monroe, and Connecticut trade communities.',
+      'Right now, this screen gives you one calm morning view of every licensed tech entering your pipeline, which Fairfield County groups are bringing free organic reach, and who just messaged you—saving 8–10 hours of manual posting and resume sifting every Hiring Week.',
     responsibilities: [
       {
-        title: 'LinkedIn Paste Field & Demo Mode',
+        title: 'AI Finds & Ranks the Best Local Techs Automatically',
         description:
-          'Click inside the paste box or pick a role preset to watch all 5 backend AI agents parse licenses, map local groups, and craft platform-native wording live.',
+          'Click any technician portrait at the top to see why the AI scored them #1—checking active CT S-2, D-2, or P-2 licenses, under-22-minute commutes from Trumbull, Shelton, or Monroe, and long-term retention signals.',
       },
       {
-        title: 'Platform-Organized Copy Tabs',
+        title: 'See Which CT Platforms & Groups Drive Free Reach',
         description:
-          'Switch between Reddit, Facebook Groups, Indeed, LinkedIn, and CT Local Trade Boards. Every post shows WHY its tone, keywords, and formatting thrive on that platform.',
+          'Hover the weekly reach bars to see how organic posts in r/HVAC, r/Connecticut, and Trumbull/Shelton Facebook groups beat paid ads using algorithm-friendly keywords like transparent pay and "Zero Private Equity."',
       },
       {
-        title: 'Verified Local CT Communities',
+        title: 'One-Click Launch Into Hiring Week Campaigns',
         description:
-          'Toggle real groups (like r/HVAC, r/Connecticut, Trumbull Community Board, Shelton Community Group) on or off, then copy or auto-schedule in one click.',
+          'Click any active job card or hit Watch Live AI Demo to turn one plain job post into platform-tuned campaigns across Reddit, Facebook Groups, Indeed 06611, and LinkedIn in under 2 minutes.',
       },
     ],
     bottleneckTip:
-      'Great HVAC techs rarely browse job boards—they hang out in r/HVAC and get tagged by family in Trumbull/Shelton Facebook groups. Speaking each group’s native language multiplies qualified local leads.',
-    quickActionLabel: 'Run Live Agent Automation Now',
+      'During Hiring Week, most shop owners lose 8–10 hours bouncing between Indeed, Facebook, and voicemails. Checking this Dashboard for 30 seconds at 7:00 AM keeps your best local CT techs warm before private-equity shops ever call them back.',
+    quickActionLabel: 'Watch ~95s Live AI Demo',
+  },
+  studio: {
+    tabId: 'studio',
+    screenName: 'Post Jobs · AI Auto-Distribute Studio',
+    headline: 'Turn 1 Job Description Into Algorithm-Boosted Posts for Every CT Feed',
+    summary:
+      'Right now, AI is reading your job requirements and automatically rewriting separate, platform-native versions for Reddit, local Facebook Groups, Indeed, and LinkedIn—matching each post to the exact Fairfield County communities where licensed techs actually hang out.',
+    responsibilities: [
+      {
+        title: 'Picks the Highest-Yield CT Groups Automatically',
+        description:
+          'Instead of guessing where to post, AI targets verified high-response local feeds—r/HVAC, r/Connecticut, Trumbull Community Board, Shelton & Monroe Facebook Groups, Indeed 06611, and CT trade schools.',
+      },
+      {
+        title: 'Injects Proven Algorithm Keywords for Higher Reach',
+        description:
+          'Automatically weaves in the exact phrases each social feed rewards: [Trumbull, CT] & $42–$54/hr on Reddit, "Tag a neighbor" & "4th-Gen Family Shop" on Facebook, and exact CT S-2/D-2/P-2 + EPA 608 tags on Indeed.',
+      },
+      {
+        title: 'Built-In Screening Saves Hours of Bad Calls',
+        description:
+          'Every generated post attaches short 3-tap screening questions (CT license, commute town, diagnostic years) so unqualified clicks filter themselves out before reaching your phone.',
+      },
+    ],
+    bottleneckTip:
+      'Copy-pasting the same stiff job ad everywhere gets buried by social algorithms or deleted by group admins. Tailoring your keywords to each feed multiplies free visibility, comment tags, and licensed replies during Hiring Week with $0 extra ad spend.',
+    quickActionLabel: 'Watch ~95s Live AI Demo',
   },
   candidates: {
     tabId: 'candidates',
     screenName: 'Candidates · AI Talent Radar',
-    headline: 'Instantly Spot A-Player Techs & See Exactly Why They Ranked #1',
+    headline: 'Instantly See Your Best Licensed CT Techs — Ranked by Stay Power',
     summary:
-      'Stop sorting through 40 unqualified resumes after a 10-hour workday. This screen scores every applicant using MVP’s screening rules plus historical Fairfield County HVAC data (CT S-2/D-2/P-2 licenses, commute minutes to Unity Rd, diagnostic independence, and retention predictors).',
+      'Right now, AI is scoring every incoming applicant from Reddit, Facebook, Indeed, and LinkedIn side by side so you never waste an evening reading 40 unqualified resumes after a full day on routes.',
     responsibilities: [
       {
-        title: 'Historical HVAC Hiring DNA',
+        title: 'Fairfield County Retention & License Scoring',
         description:
-          'Top bar highlights proven local patterns—such as why techs commuting under 22 minutes to Trumbull stay 2.4x longer.',
+          'Automatically checks active CT S-2, D-2, or P-2 licenses, EPA 608 Universal, and commute time to 383 Unity Rd—local techs under 22 minutes away in Shelton, Monroe, Fairfield, or Stratford stay 2.4x longer.',
       },
       {
-        title: 'Ranked Candidate Queue',
+        title: 'Spots Craft-First Techs Leaving PE Shops',
         description:
-          'Sorted highest-match first with verified CT license badges, commute time, source group, and plain-English reasoning.',
+          'Flags experienced residential techs who want honest boiler, heat pump, and plumbing work without aggressive sales quotas—the exact profile that earns MVP 5-star homeowner reviews.',
       },
       {
-        title: 'Candidate Intelligence Panel',
+        title: 'Plain-English Breakdown & 1-Click Outreach',
         description:
-          'Click any person to inspect weighted score bars, equipment mastery (Viessmann, Mitsubishi, Navien), screening answers, and 1-click call/text/task triggers.',
+          'Click any tech to see their exact equipment mastery (Viessmann, Mitsubishi, Navien), verified screening answers, and one-tap buttons to call, text, or book a Unity Rd coffee.',
       },
     ],
     bottleneckTip:
-      'Calling a 95+ match tech within 30 minutes increases hire acceptance by 3x—especially when they are leaving a private-equity shop.',
-    quickActionLabel: 'Inspect #1 Ranked Candidate',
+      'In Hiring Week, the #1 reason great licensed techs slip away is slow follow-up. Calling a 94%+ local match within 30 minutes makes them 3x more likely to accept a ride-along at 383 Unity Rd.',
+    quickActionLabel: 'Inspect #1 Ranked Tech (Mike Russo)',
   },
   messages: {
     tabId: 'messages',
     screenName: 'Messages · Job-Grouped Inbox',
-    headline: 'Every Text, Email & Group DM Organized by Job Listing + Screening Q&A',
+    headline: 'Every Facebook, Reddit, Indeed & LinkedIn Reply in One Organized Inbox',
     summary:
-      'No more hunting across Facebook Messenger, Indeed, Reddit DMs, Gmail, and your cell phone. Every candidate conversation is grouped cleanly under the exact job listing they applied for—with their exact screening questions and answers pinned right at the top.',
+      'Right now, every candidate message from Facebook Groups, r/HVAC DMs, Indeed, and LinkedIn is grouped neatly under the exact role they applied for—with their CT license and commute answers pinned right at the top.',
     responsibilities: [
       {
-        title: 'Filter by Job Listing',
+        title: 'Zero App-Switching During Hiring Week',
         description:
-          'Switch between your HVAC S-2 Tech, Journeyman Plumber P-2, and Apprentice listings so applicants never blur together.',
+          'Answer a Shelton Facebook referral, a Monroe r/HVAC tech, and a Fairfield Indeed applicant from one calm screen—no more digging through 5 apps between service calls.',
       },
       {
-        title: 'Pinned Screening Q&A Card',
+        title: 'Screening Answers Pinned Above Every Chat',
         description:
-          'Before you spend a second replying, immediately verify their CT license, years of experience, and commute town right above the chat.',
+          'Before typing a single word, verify their CT S-2/D-2/P-2 status, years of solo diagnostics, and drive time to Trumbull—cutting 15+ minutes of phone tag per candidate.',
       },
       {
-        title: '1-Click AI Smart Replies & Task Handoff',
+        title: 'One-Tap Replies in Matt’s Own Voice',
         description:
-          'Use ready-made Matt-voice replies to book a 7:30 AM coffee at 383 Unity Rd, or push any conversation to your To-Do Call list.',
+          'Use natural, craft-first quick replies to invite top matches for a confidential 7:30 AM coffee at 383 Unity Rd, or convert any chat into a scheduled callback task.',
       },
     ],
     bottleneckTip:
-      'Having every candidate’s screening answers pinned above their text saves 15+ minutes of back-and-forth phone tag per applicant.',
-    quickActionLabel: 'Jump to Unread SMS from Mike Russo',
+      'Licensed techs often message quietly after hours while still employed. Replying fast—without having to ask "wait, do you have your CT S-2?"—shows MVP runs a sharp, respectful family shop.',
+    quickActionLabel: 'Open Unread Message from Mike Russo',
   },
   activity: {
     tabId: 'activity',
-    screenName: 'Activity · Post Engagement & Comments',
-    headline: 'Track Engagement Ratings, Interactions & Live Comments Across Every Group',
+    screenName: 'Activity · Feed Visibility & Live Comments',
+    headline: 'Watch Which CT Groups & Keywords Drive Real Engagement — Reply in 1 Click',
     summary:
-      'See exactly which subreddits, Facebook groups, and job boards are bringing real licensed technicians—and which posts need a refresh. Read and reply to real community comments (like neighbors tagging their HVAC brother!) without opening 6 different apps.',
+      'Right now, this screen tracks live views, interactions, engagement scores (0–10), and real local comments across every Reddit, Facebook, Indeed, and LinkedIn post so you see exactly which keywords are winning the feed algorithm.',
     responsibilities: [
       {
-        title: 'Engagement Rating (0–10 Scale)',
+        title: 'Live Algorithm Visibility & ROI Tracking',
         description:
-          'Scores each post on local reach, comment velocity, and qualified-applicant ratio so you double down on winning channels.',
+          'Compare free organic reach from Shelton, Trumbull, and Monroe groups side by side against paid job boards so you know where your best licensed applicants actually come from.',
       },
       {
-        title: 'Views, Interactions & Qualified Leads',
+        title: 'Reply to Comments to Trigger Extra Free Reach',
         description:
-          'Compare organic CT groups side-by-side against paid Indeed ads to track real hiring ROI.',
+          'Answer quick tech questions (like on-call rotation, take-home Sprinter vans, or pay range) right here—owner replies within 2 hours signal both Facebook and Reddit algorithms to push your post higher.',
       },
       {
-        title: 'Live Comments & One-Click Replies',
+        title: 'Catch Neighbor Tags Before They Go Cold',
         description:
-          'Expand any post to answer technical questions (like on-call rotation or van stock) directly—fast owner replies boost algorithm reach.',
+          'Spot high-intent comments like homeowners tagging their HVAC brother or neighbor in real time so you can welcome them publicly and move them straight into Messages.',
       },
     ],
     bottleneckTip:
-      'Replying publicly within 2 hours to a tech’s comment on r/HVAC or Facebook signals trust to dozens of silent lurkers reading the thread.',
+      'Social feed algorithms treat fast owner comments like rocket fuel. One 15-second reply from Matt on r/HVAC or Trumbull Community Board can double a post’s reach and reassure dozens of quiet senior techs reading along.',
     quickActionLabel: 'View Unanswered Community Comments',
   },
   tasks: {
     tabId: 'tasks',
-    screenName: 'To-Do Tasks · Calls, Texts & Follow-Ups',
-    headline: 'Never Miss Who Texted You, Who Messaged You, or Who Needs a Callback',
+    screenName: 'Tasks · Daily Hiring Follow-Ups',
+    headline: 'Every Urgent Callback, Text & Email Organized Into One Clean Checklist',
     summary:
-      'Built for an owner running routes and job sites. Every inbound text (SMS), social message, callback request, and email follow-up is organized into a clean daily checklist you can assign to yourself or the Trumbull office.',
+      'Right now, every inbound text, social DM, callback request, and email follow-up is sorted by priority so Matt and Sarah can run Hiring Week smoothly without a single A-player slipping through the cracks.',
     responsibilities: [
       {
-        title: 'Who Texted / Messaged Filters',
+        title: 'Instant Filters for Texts, Calls & DMs',
         description:
-          'One-click tabs separate inbound SMS texts, social/board messages, outbound calls to make, and emails so urgent leads stay on top.',
+          'Separate urgent inbound SMS texts, Reddit/Facebook messages, outbound calls to make, and email follow-ups with one tap so high-score local techs stay at the top of your day.',
       },
       {
-        title: 'Assign & Prioritize',
+        title: 'Split Work Cleanly Between Matt & Office',
         description:
-          'Delegate routine apprentice scheduling to Sarah (Office) while keeping senior S-2/P-2 calls assigned directly to Matt.',
+          'Keep senior CT S-2 and P-2 owner calls on Matt’s list while handing apprentice scheduling and trade-school follow-ups to Sarah (Office) in one click.',
       },
       {
-        title: 'Instant Add & Complete',
+        title: '5-Second Checkoffs Between Job Sites',
         description:
-          'Log a new call, text, or email task in 5 seconds and check items off as you finish between jobs.',
+          'Add a quick callback reminder or check off a completed phone screen right from your phone or desk so Hiring Week never turns into sticky notes on the dashboard.',
       },
     ],
     bottleneckTip:
-      'Most small contractors lose great techs simply because a Friday text got buried under customer calls. This queue keeps A-players front and center.',
-    quickActionLabel: 'Filter Urgent Texts to Reply Now',
-  },
-  pulse: {
-    tabId: 'pulse',
-    screenName: 'Hiring Pulse · Bottleneck Command Center',
-    headline: 'Executive View of Pipeline Health, CT Wage Benchmarks & Interviews',
-    summary:
-      'Your 30-second morning snapshot of MVP Plumbing & Heating’s entire hiring engine: active funnel conversion, Fairfield County wage & license benchmarks (so you never lose a licensed tech over $2/hr), and this week’s scheduled Unity Rd interviews.',
-    responsibilities: [
-      {
-        title: 'Funnel Velocity & Time-to-Hire',
-        description:
-          'Tracks how fast pasted LinkedIn roles turn into licensed techs sitting at 383 Unity Rd for interviews.',
-      },
-      {
-        title: 'Fairfield County CT Wage Benchmark',
-        description:
-          'Compares MVP’s pay & take-home van package against local Trumbull, Stamford, and Bridgeport averages for S-2, D-2, and P-2 techs.',
-      },
-      {
-        title: 'Upcoming Interviews & Ride-Alongs',
-        description:
-          'See every confirmed shop coffee, confidential phone screen, and truck ride-along on one clean timeline.',
-      },
-    ],
-    bottleneckTip:
-      'Review this tab every Monday at 7:00 AM to keep a warm bench of licensed local talent before peak summer A/C and winter no-heat rushes hit.',
-    quickActionLabel: 'Go Back to Job Studio',
+      'Most contractors lose their best hire on a busy Thursday simply because a great tech’s text got buried under customer calls. This checklist guarantees every 90%+ local match gets a fast, personal touch.',
+    quickActionLabel: 'Review Urgent Callbacks & Texts',
   },
 };

@@ -1,0 +1,1580 @@
+import {
+  ActivityPost,
+  Candidate,
+  ConversationThread,
+  JobPreset,
+  LightBulbGuide,
+  TargetGroup,
+  TodoTask,
+} from '../types';
+
+export const MVP_COMPANY = {
+  name: 'MVP Plumbing & Heating',
+  legalName: 'MVP Plumbing & Heating, LLC',
+  owner: 'Matt Villegas',
+  ownerRole: 'Owner & 4th-Gen Master Tradesman',
+  address: '383 Unity Road, Trumbull, CT 06611',
+  phone: '(203) 443-6685',
+  email: 'info@mvpplumb.com',
+  website: 'https://mvpplumb.com',
+  founded: '2012 (Family Craft Since 1923)',
+  serviceArea: 'Trumbull, Fairfield, Shelton, Monroe, Westport, Greenwich & Westchester',
+  googleRating: '5.0 ★',
+};
+
+export const REAL_CT_GROUPS: TargetGroup[] = [
+  // Verified Real Reddit Communities
+  {
+    id: 'rd-connecticut',
+    name: 'r/Connecticut',
+    platform: 'reddit',
+    url: 'https://www.reddit.com/r/Connecticut/',
+    members: '360k+ members',
+    locality: 'Statewide CT (Heavy Fairfield County)',
+    distanceFromTrumbull: 'Statewide · HQ Trumbull',
+    matchScore: 96,
+    postingRule: 'Zero corporate HR fluff · Must include transparent hourly pay & Trumbull location',
+    recommendedWindow: 'Tue / Thu · 7:15 AM EST',
+    selected: true,
+    verifiedReal: true,
+  },
+  {
+    id: 'rd-hvac',
+    name: 'r/HVAC',
+    platform: 'reddit',
+    url: 'https://www.reddit.com/r/HVAC/',
+    members: '249k+ members',
+    locality: 'Verified HVAC Techs (Strong Northeast)',
+    distanceFromTrumbull: 'Trade-specific · CT S-2/D-2',
+    matchScore: 98,
+    postingRule: 'Tech-to-tech tone only · Mention family-owned (non-PE), van stock, & on-call rotation',
+    recommendedWindow: 'Mon / Wed · 6:30 PM EST',
+    selected: true,
+    verifiedReal: true,
+  },
+  {
+    id: 'rd-plumbing',
+    name: 'r/Plumbing',
+    platform: 'reddit',
+    url: 'https://www.reddit.com/r/Plumbing/',
+    members: '578k+ members',
+    locality: 'Licensed Plumbers & Hydronics Pros',
+    distanceFromTrumbull: 'Trade-specific · CT P-1/P-2',
+    matchScore: 94,
+    postingRule: 'Highlight boiler/hydronic craftsmanship, clean truck culture, & pay range upfront',
+    recommendedWindow: 'Tue / Thu · 6:00 PM EST',
+    selected: true,
+    verifiedReal: true,
+  },
+  {
+    id: 'rd-skilledtrades',
+    name: 'r/skilledtrades',
+    platform: 'reddit',
+    url: 'https://www.reddit.com/r/skilledtrades/',
+    members: '120k+ members',
+    locality: 'Multi-Trade Pros & Apprentices',
+    distanceFromTrumbull: 'Trade career switchers',
+    matchScore: 91,
+    postingRule: 'Clearly state CTDOL apprenticeship hour logging & mentorship from owner',
+    recommendedWindow: 'Wed · 5:45 PM EST',
+    selected: true,
+    verifiedReal: true,
+  },
+  {
+    id: 'rd-newhaven',
+    name: 'r/newhaven',
+    platform: 'reddit',
+    url: 'https://www.reddit.com/r/newhaven/',
+    members: '45k+ members',
+    locality: 'Greater New Haven & Milford',
+    distanceFromTrumbull: '24 min via Route 15 / I-95',
+    matchScore: 87,
+    postingRule: 'Emphasize reverse-commute advantage & take-home van from home driveway',
+    recommendedWindow: 'Thu · 8:00 AM EST',
+    selected: true,
+    verifiedReal: true,
+  },
+  {
+    id: 'rd-stamford',
+    name: 'r/StamfordCT',
+    platform: 'reddit',
+    url: 'https://www.reddit.com/r/StamfordCT/',
+    members: '7k+ members',
+    locality: 'Lower Fairfield County',
+    distanceFromTrumbull: '26 min via Merritt Pkwy',
+    matchScore: 85,
+    postingRule: 'Mention high-end Westport/Greenwich service routes with Trumbull dispatch',
+    recommendedWindow: 'Tue · 12:15 PM EST',
+    selected: false,
+    verifiedReal: true,
+  },
+  {
+    id: 'rd-fairfield',
+    name: 'r/Fairfield',
+    platform: 'reddit',
+    url: 'https://www.reddit.com/r/Fairfield/',
+    members: '3.5k+ members',
+    locality: 'Fairfield, CT (Adjacent Town)',
+    distanceFromTrumbull: '12 min to 383 Unity Rd',
+    matchScore: 92,
+    postingRule: 'Friendly neighbor intro · Local shop hiring right over the town line',
+    recommendedWindow: 'Mon · 8:30 AM EST',
+    selected: true,
+    verifiedReal: true,
+  },
+  {
+    id: 'rd-bridgeport',
+    name: 'r/BridgeportCT',
+    platform: 'reddit',
+    url: 'https://www.reddit.com/r/BridgeportCT/',
+    members: '550+ members',
+    locality: 'Bridgeport & Black Rock, CT',
+    distanceFromTrumbull: '10 min via Route 8 / Main St',
+    matchScore: 88,
+    postingRule: 'Direct local opportunity · Highlight paid training & Bullard-Havens grads welcome',
+    recommendedWindow: 'Tue · 9:00 AM EST',
+    selected: false,
+    verifiedReal: true,
+  },
+
+  // Verified Real Facebook Groups
+  {
+    id: 'fb-trumbull-board',
+    name: 'Trumbull Community Board',
+    platform: 'facebook',
+    url: 'https://www.facebook.com/search/groups/?q=Trumbull%20Community%20Board',
+    members: '18.4k local residents',
+    locality: 'Trumbull, CT (06611)',
+    distanceFromTrumbull: '0 min · Local HQ',
+    matchScore: 97,
+    postingRule: 'Warm neighbor referral hook ("Know a great local HVAC tech? Tag them below")',
+    recommendedWindow: 'Tue / Thu · 7:45 AM EST',
+    selected: true,
+    verifiedReal: true,
+  },
+  {
+    id: 'fb-trumbull-talks',
+    name: 'Trumbull Talks',
+    platform: 'facebook',
+    url: 'https://www.facebook.com/search/groups/?q=Trumbull%20Talks',
+    members: '12.1k local residents',
+    locality: 'Trumbull, CT',
+    distanceFromTrumbull: '0 min · Local HQ',
+    matchScore: 93,
+    postingRule: 'Short, personal note from Matt Villegas · Mention 4th-gen local family shop',
+    recommendedWindow: 'Wed · 8:15 AM EST',
+    selected: true,
+    verifiedReal: true,
+  },
+  {
+    id: 'fb-shelton-community',
+    name: 'Shelton, CT Community Group',
+    platform: 'facebook',
+    url: 'https://www.facebook.com/search/groups/?q=Shelton%20CT%20Community%20Group',
+    members: '24.6k local residents',
+    locality: 'Shelton, CT (Route 8 Corridor)',
+    distanceFromTrumbull: '10 min via Route 8 South',
+    matchScore: 95,
+    postingRule: 'Highlight 10-minute commute + zero I-95 traffic + take-home Sprinter van',
+    recommendedWindow: 'Mon / Thu · 7:30 AM EST',
+    selected: true,
+    verifiedReal: true,
+  },
+  {
+    id: 'fb-monroe-community',
+    name: 'Monroe CT Community Group',
+    platform: 'facebook',
+    url: 'https://www.facebook.com/search/groups/?q=Monroe%20CT%20Community%20Group',
+    members: '14.2k local residents',
+    locality: 'Monroe, CT (Route 25 Corridor)',
+    distanceFromTrumbull: '8 min via Route 25 South',
+    matchScore: 94,
+    postingRule: 'Spouse/family referral angle drives 3x tag engagement in Monroe',
+    recommendedWindow: 'Tue · 6:30 PM EST',
+    selected: true,
+    verifiedReal: true,
+  },
+  {
+    id: 'fb-hvac-tech-talk',
+    name: 'HVAC Tech Talk',
+    platform: 'facebook',
+    url: 'https://www.facebook.com/search/groups/?q=HVAC%20Tech%20Talk',
+    members: '110k+ active techs',
+    locality: 'National · High Northeast CT/NY Activity',
+    distanceFromTrumbull: 'Direct Tech Peer Group',
+    matchScore: 96,
+    postingRule: 'Lead with pay, tool allowance, NO sales-tech pressure, & real hydronic/boiler work',
+    recommendedWindow: 'Mon / Wed · 7:00 PM EST',
+    selected: true,
+    verifiedReal: true,
+  },
+  {
+    id: 'fb-plumbing-nation',
+    name: 'Plumbing Nation',
+    platform: 'facebook',
+    url: 'https://www.facebook.com/search/groups/?q=Plumbing%20Nation',
+    members: '85k+ plumbers',
+    locality: 'National · Active CT/NY Trades',
+    distanceFromTrumbull: 'Direct Licensed Plumbers',
+    matchScore: 91,
+    postingRule: 'Include clean copper/boiler install photos + exact P-2 hourly range',
+    recommendedWindow: 'Tue · 7:15 PM EST',
+    selected: true,
+    verifiedReal: true,
+  },
+  {
+    id: 'fb-fairfield-jobs',
+    name: 'Fairfield County CT Jobs',
+    platform: 'facebook',
+    url: 'https://www.facebook.com/search/groups/?q=Fairfield%20County%20CT%20Jobs',
+    members: '19.8k local job seekers',
+    locality: 'Fairfield County, CT',
+    distanceFromTrumbull: 'County-wide · 5–25 min',
+    matchScore: 90,
+    postingRule: 'Bullet-point wages, hours (Mon–Fri 7–5), and direct text-to-apply phone',
+    recommendedWindow: 'Mon · 8:00 AM EST',
+    selected: true,
+    verifiedReal: true,
+  },
+
+  // Indeed Feed
+  {
+    id: 'ind-fairfield',
+    name: 'Indeed · Trumbull & Fairfield County HVAC/Plumbing Feed',
+    platform: 'indeed',
+    url: 'https://www.indeed.com/jobs?q=HVAC+Technician&l=Trumbull%2C+CT',
+    members: 'High-intent active searchers',
+    locality: '25-mile radius around 06611',
+    distanceFromTrumbull: 'Exact ZIP 06611 targeting',
+    matchScore: 97,
+    postingRule: 'Algorithm rewards explicit hourly range, CT S-2/D-2/P-2 tags, and ≤3 Quick-Apply questions',
+    recommendedWindow: 'Mon · 6:00 AM EST (Weekly Reset)',
+    selected: true,
+    verifiedReal: true,
+  },
+
+  // LinkedIn
+  {
+    id: 'li-founder',
+    name: 'LinkedIn · Matt Villegas Founder Post + Fairfield Job Slot',
+    platform: 'linkedin',
+    url: 'https://www.linkedin.com/jobs/search/?keywords=HVAC&location=Trumbull%2C%20Connecticut',
+    members: 'Passive senior techs & local network',
+    locality: 'Trumbull / Fairfield / Stamford / New Haven',
+    distanceFromTrumbull: 'Regional CT & Westchester',
+    matchScore: 92,
+    postingRule: 'Short first-person paragraphs (<2 lines each), no external link in body (put in comment)',
+    recommendedWindow: 'Tue · 8:30 AM EST',
+    selected: true,
+    verifiedReal: true,
+  },
+
+  // CT Local & Trade School Channels
+  {
+    id: 'loc-craigslist',
+    name: 'Craigslist Fairfield County · Skilled Trades',
+    platform: 'local',
+    url: 'https://newyork.craigslist.org/fct/trd',
+    members: 'Veteran hands-on CT techs',
+    locality: 'Fairfield County, CT',
+    distanceFromTrumbull: 'Direct local board',
+    matchScore: 89,
+    postingRule: 'Plain text, zero buzzwords, put exact pay & Matt’s direct shop line right at top',
+    recommendedWindow: 'Mon / Thu · 6:45 AM EST',
+    selected: true,
+    verifiedReal: true,
+  },
+  {
+    id: 'loc-chcc',
+    name: 'CHCC & CT-PHCC Workforce Network',
+    platform: 'local',
+    url: 'https://www.chcca.net/',
+    members: 'Licensed CT HVAC & Plumbing pros',
+    locality: 'Connecticut Statewide Trade Assoc.',
+    distanceFromTrumbull: 'CT Licensed Network',
+    matchScore: 94,
+    postingRule: 'Formal license spec (S-2 / D-2 / P-2) + CTDOL approved sponsor callout',
+    recommendedWindow: 'Weekly Digest · Monday',
+    selected: true,
+    verifiedReal: true,
+  },
+  {
+    id: 'loc-schools',
+    name: 'Porter & Chester (Stratford) + Lincoln Tech (Shelton)',
+    platform: 'local',
+    url: 'https://www.porterchester.edu/',
+    members: 'Graduating EPA 608 HVAC & Plumbing students',
+    locality: 'Stratford (11 min) & Shelton (10 min)',
+    distanceFromTrumbull: '10–11 min from MVP HQ',
+    matchScore: 95,
+    postingRule: 'Career services blast · Highlight paid apprenticeship hours & mentorship',
+    recommendedWindow: 'Bi-weekly Cohort Sync',
+    selected: true,
+    verifiedReal: true,
+  },
+];
+
+export const JOB_PRESETS: JobPreset[] = [
+  {
+    id: 'job-hvac-s2',
+    title: 'Licensed HVAC Service Technician (CT S-2 / D-2)',
+    department: 'HVAC',
+    payRange: '$42 – $54 / hr + Performance Bonuses',
+    licenseRequired: 'CT S-2 or D-2 + EPA 608 Universal',
+    location: 'Trumbull, CT (Fairfield County Routes)',
+    linkedInRawText: `We're hiring a Licensed HVAC Service Technician (CT S-2 or D-2) to join MVP Plumbing & Heating in Trumbull, CT!
+
+About Us:
+MVP Plumbing & Heating is a 4th-generation family-owned residential plumbing, heating, and HVAC company based at 383 Unity Rd in Trumbull, CT. We serve homeowners across Trumbull, Fairfield, Westport, Greenwich, Shelton, and Monroe—and hold a 5.0-star local reputation built on honest craftsmanship, not high-pressure sales quotas.
+
+What You'll Do:
+- Diagnose, service, and repair residential boilers, hydronic heating, heat pumps, ductless mini-splits, and central A/C systems
+- Deliver clean, thorough workmanship and clear communication with Fairfield County homeowners
+- Maintain an organized, fully stocked company service van
+
+Requirements:
+- Active Connecticut S-2 or D-2 license (or B-2 with strong HVAC diagnostics)
+- EPA Section 608 Universal Certification
+- 3+ years residential service & troubleshooting experience
+- Valid CT driver's license with a clean driving record
+
+Compensation & Benefits:
+- $42 – $54/hr based on license and diagnostic skill (W-2, weekly direct deposit)
+- Late-model take-home service van + fuel card + EZ-Pass
+- Mon–Fri 7:00 AM – 5:00 PM schedule (light, fair rotating on-call)
+- Health insurance, 401(k) with match, paid holidays, PTO, and annual tool allowance
+- Zero private-equity bureaucracy — report directly to owner Matt Villegas
+
+Apply directly or call/text (203) 443-6685.`,
+    screeningQuestions: [
+      {
+        id: 'sq-1',
+        question: 'Do you currently hold an active CT S-2, D-2, or B-2 license and EPA 608 Universal?',
+        required: true,
+        weight: '35% Match Weight',
+      },
+      {
+        id: 'sq-2',
+        question: 'How many years of independent residential boiler, heat pump, and A/C diagnostic experience do you have?',
+        required: true,
+        weight: '30% Match Weight',
+      },
+      {
+        id: 'sq-3',
+        question: 'What town do you commute from (to Trumbull, CT 06611), and do you have a clean CT driving record?',
+        required: true,
+        weight: '20% Match Weight',
+      },
+      {
+        id: 'sq-4',
+        question: 'Are you comfortable working in a craft-first residential shop without pushy sales scripts?',
+        required: false,
+        weight: '15% Match Weight',
+      },
+    ],
+  },
+  {
+    id: 'job-plumber-p2',
+    title: 'Licensed Journeyman Plumber (CT P-2)',
+    department: 'Plumbing',
+    payRange: '$40 – $50 / hr + Overtime',
+    licenseRequired: 'Active CT P-2 or P-1 License',
+    location: 'Trumbull, Fairfield & Westport, CT',
+    linkedInRawText: `MVP Plumbing & Heating (Trumbull, CT) is looking for an experienced Licensed Journeyman Plumber (CT P-2 or P-1) who takes genuine pride in clean pipework.
+
+We are a 4th-generation family business founded on craft dating back to 1923—zero private equity, zero aggressive upselling. Our team handles high-end residential service, custom remodels, Navien/Viessmann boilers, tankless water heaters, and smart water systems across Fairfield County.
+
+Requirements:
+- Active CT P-2 or P-1 Plumbing License
+- 4+ years residential service, water heaters, and hydronic heating experience
+- Clean driving record and neat, professional appearance
+
+What We Offer:
+- $40 – $50/hr top Fairfield County pay
+- Stocked take-home Sprinter van, gas card, and major specialty tools provided
+- Mon–Fri 7:00 AM – 5:00 PM, respect for family time
+- Full medical, 401(k) match, paid time off, and paid continuing education
+
+Reach out confidentially to Matt at info@mvpplumb.com or (203) 443-6685.`,
+    screeningQuestions: [
+      {
+        id: 'sq-p1',
+        question: 'Do you hold an active Connecticut P-2 or P-1 plumbing license (please share status)?',
+        required: true,
+        weight: '40% Match Weight',
+      },
+      {
+        id: 'sq-p2',
+        question: 'What is your experience with residential boilers, tankless water heaters (Navien/Rinnai), and finish fixtures?',
+        required: true,
+        weight: '30% Match Weight',
+      },
+      {
+        id: 'sq-p3',
+        question: 'What CT town do you live in and how soon could you start after a confidential meet-and-greet?',
+        required: true,
+        weight: '30% Match Weight',
+      },
+    ],
+  },
+  {
+    id: 'job-apprentice',
+    title: 'HVAC & Hydronics Helper / Registered Apprentice',
+    department: 'Apprenticeship',
+    payRange: '$23 – $29 / hr + Sponsored CTDOL Hours',
+    licenseRequired: 'EPA 608 Preferred · Valid CT Driver’s License',
+    location: 'Trumbull, CT (383 Unity Rd)',
+    linkedInRawText: `Looking to launch a real career in HVAC & Plumbing? MVP Plumbing & Heating in Trumbull, CT is hiring a dependable HVAC & Hydronics Helper / Apprentice to work side-by-side with licensed master technicians.
+
+We officially sponsor and log your Connecticut DOL apprenticeship hours toward your S-2 or P-2 license! Ideal for Porter & Chester Institute (Stratford), Lincoln Tech (Shelton), or Bullard-Havens Technical High School graduates—or mechanically sharp helpers with 6–18 months of field experience.
+
+What You'll Get:
+- $23 – $29/hr starting pay with structured raises every 6 months
+- Official CTDOL apprenticeship registration & hands-on boiler/heat pump mentorship
+- Mon–Fri 7:00 AM – 5:00 PM steady year-round hours
+- Tool starter stipend + uniform & boot allowance
+
+Requirements:
+- Strong work ethic, punctual, eager to learn the right way
+- Valid CT driver's license & reliable transportation to Trumbull
+- EPA 608 certification or trade school coursework is a huge plus`,
+    screeningQuestions: [
+      {
+        id: 'sq-a1',
+        question: 'Have you completed HVAC/Plumbing trade school (e.g., Porter & Chester, Lincoln Tech, Bullard-Havens) or logged prior helper hours?',
+        required: true,
+        weight: '35% Match Weight',
+      },
+      {
+        id: 'sq-a2',
+        question: 'Do you have your EPA 608 certification or OSHA-10 card?',
+        required: true,
+        weight: '25% Match Weight',
+      },
+      {
+        id: 'sq-a3',
+        question: 'Are you able to commute reliably to 383 Unity Rd, Trumbull by 7:00 AM Mon–Fri?',
+        required: true,
+        weight: '40% Match Weight',
+      },
+    ],
+  },
+];
+
+export const HISTORICAL_HVAC_INSIGHTS = [
+  {
+    metric: '2.4x Longer Retention',
+    label: 'Commute Under 22 Min to Trumbull',
+    detail: 'Fairfield County techs living in Shelton, Monroe, Stratford, or Fairfield stay 3.8+ yrs vs 1.5 yrs for I-95 long-haul commuters.',
+  },
+  {
+    metric: '91% First-Time Fix',
+    label: 'CT S-2/D-2 + Hydronic Diagnostic Fluency',
+    detail: 'Techs experienced on Viessmann/Buderus boilers & Mitsubishi heat pumps cut callbacks by 64% across Westport & Greenwich homes.',
+  },
+  {
+    metric: '+$148k / Truck / Yr',
+    label: 'Craft-First vs. PE Sales Burnout',
+    detail: 'Ex-PE-shop techs fleeing aggressive upsell quotas convert 4.9★ reviews and stay fiercely loyal to family-owned shops like MVP.',
+  },
+  {
+    metric: '68% Lower Cost/Hire',
+    label: 'Hyper-Local Groups vs. Job Boards',
+    detail: 'r/HVAC, r/Connecticut, and Shelton/Trumbull Facebook peer tags deliver 3.1x higher licensed applicant quality than cold ads.',
+  },
+];
+
+export const INITIAL_CANDIDATES: Candidate[] = [
+  {
+    id: 'cand-1',
+    name: 'Mike Russo',
+    initials: 'MR',
+    roleApplied: 'Licensed HVAC Service Technician (CT S-2 / D-2)',
+    jobId: 'job-hvac-s2',
+    town: 'Shelton, CT',
+    commuteMinutes: 11,
+    yearsExp: 8,
+    licenseBadge: 'CT S-2 Active · #HTG.0418291',
+    epaCertified: true,
+    sourcePlatform: 'Facebook',
+    sourceGroup: 'Shelton, CT Community Group',
+    matchScore: 97,
+    predictedRetention: '4.6 yrs (94% conf.)',
+    callbackRisk: 'Very Low',
+    stage: 'Offer Ready',
+    whyTopRanked:
+      'Active CT S-2 & EPA Universal, lives 11 min up Route 8 in Shelton, 8 yrs residential boiler & Mitsubishi mini-split diagnostics, leaving a PE-acquired regional shop specifically for a family-owned Trumbull crew.',
+    historicalSignals: [
+      'Commute 11 min (top 5% retention zone)',
+      'Zero moving violations · Ready for Sprinter van',
+      'Tagged by 2 Shelton neighbors — high local trust',
+      '8 yrs hydronic & heat pump troubleshooting',
+    ],
+    equipmentMastery: ['Viessmann Boilers', 'Mitsubishi Hyper-Heat', 'Carrier Infinity', 'Navien Combi', 'Honeywell Zoning'],
+    scoreBreakdown: [
+      { label: 'CT License & EPA Credentials', score: 99, detail: 'Verified CT S-2 + EPA 608 Universal' },
+      { label: 'Diagnostic Independence & Craft', score: 96, detail: '8 yrs solo residential service; 0.7% callback history' },
+      { label: 'Historical Retention Predictor', score: 97, detail: '11-min commute from Shelton + 5 yrs at prior shop' },
+      { label: 'Homeowner Communication Fit', score: 95, detail: 'Mentioned by name in 40+ local 5-star reviews' },
+    ],
+    screeningQA: [
+      {
+        question: 'Active CT S-2, D-2, or B-2 license and EPA 608 Universal?',
+        answer: 'Yes — Active CT S-2 (#HTG.0418291) + EPA 608 Universal since 2018.',
+        passed: true,
+      },
+      {
+        question: 'Years of independent residential boiler, heat pump & A/C diagnostics?',
+        answer: '8 years full residential service across Fairfield & New Haven County.',
+        passed: true,
+      },
+      {
+        question: 'Commute town & clean CT driving record?',
+        answer: 'Shelton (White Hills) — 11 mins down Route 8 to Unity Rd. Clean license.',
+        passed: true,
+      },
+      {
+        question: 'Comfortable in a craft-first shop without pushy sales quotas?',
+        answer: '100% — that is the exact reason I am leaving my current PE-owned company.',
+        passed: true,
+      },
+    ],
+    phone: '(203) 555-0148',
+    email: 'mike.russo.hvac@gmail.com',
+    lastActive: '14 mins ago',
+    availability: 'Can meet at 383 Unity Rd tomorrow at 7:30 AM',
+  },
+  {
+    id: 'cand-2',
+    name: 'Devon Kowalski',
+    initials: 'DK',
+    roleApplied: 'Licensed HVAC Service Technician (CT S-2 / D-2)',
+    jobId: 'job-hvac-s2',
+    town: 'Monroe, CT',
+    commuteMinutes: 9,
+    yearsExp: 6,
+    licenseBadge: 'CT D-2 Active · #HTG.0429104',
+    epaCertified: true,
+    sourcePlatform: 'Reddit',
+    sourceGroup: 'r/HVAC',
+    matchScore: 94,
+    predictedRetention: '4.1 yrs (90% conf.)',
+    callbackRisk: 'Very Low',
+    stage: 'Ride-Along',
+    whyTopRanked:
+      'Responded directly to the r/HVAC peer post after confirming MVP is non-PE. Lives 9 minutes away in Monroe, strong variable-speed heat pump & ductwork troubleshooting, and asks sharp technical questions.',
+    historicalSignals: [
+      '9-min commute via Route 25',
+      'Active r/HVAC contributor (verified diagnostic depth)',
+      'Clean CT driving record + owns full Testo digital manifold kit',
+    ],
+    equipmentMastery: ['Trane XV20i', 'Bosch IDS Heat Pumps', 'Weil-McLain Boilers', 'Static Pressure / Airflow'],
+    scoreBreakdown: [
+      { label: 'CT License & EPA Credentials', score: 95, detail: 'Active CT D-2 + EPA 608 Universal' },
+      { label: 'Diagnostic Independence & Craft', score: 94, detail: '6 yrs residential service & retrofit commissioning' },
+      { label: 'Historical Retention Predictor', score: 96, detail: '9-min commute from Monroe; wants long-term home' },
+      { label: 'Homeowner Communication Fit', score: 91, detail: 'Clear, direct communicator in Reddit DM + SMS' },
+    ],
+    screeningQA: [
+      {
+        question: 'Active CT S-2, D-2, or B-2 license and EPA 608 Universal?',
+        answer: 'CT D-2 active (#HTG.0429104) + EPA Universal. Sitting for S-2 next fall.',
+        passed: true,
+      },
+      {
+        question: 'Years of independent residential boiler, heat pump & A/C diagnostics?',
+        answer: '6 years — heavy heat pump, central A/C, and hydronic zone controls.',
+        passed: true,
+      },
+      {
+        question: 'Commute town & clean CT driving record?',
+        answer: 'Monroe, CT (9 mins to Trumbull). Zero tickets or points.',
+        passed: true,
+      },
+      {
+        question: 'Comfortable in a craft-first shop without pushy sales quotas?',
+        answer: 'Yes. I want to fix equipment properly, not sell $18k systems to grandmas.',
+        passed: true,
+      },
+    ],
+    phone: '(203) 555-0192',
+    email: 'dkowalski.ct@proton.me',
+    lastActive: '42 mins ago',
+    availability: 'Available for 20-min call today after 4:30 PM',
+  },
+  {
+    id: 'cand-3',
+    name: 'Carlos Mendoza',
+    initials: 'CM',
+    roleApplied: 'Licensed Journeyman Plumber (CT P-2)',
+    jobId: 'job-plumber-p2',
+    town: 'Fairfield, CT',
+    commuteMinutes: 13,
+    yearsExp: 9,
+    licenseBadge: 'CT P-2 Active · #PLM.0289412',
+    epaCertified: false,
+    sourcePlatform: 'Indeed',
+    sourceGroup: 'Indeed · Trumbull 06611 Feed',
+    matchScore: 95,
+    predictedRetention: '4.4 yrs (92% conf.)',
+    callbackRisk: 'Very Low',
+    stage: 'Phone Screen',
+    whyTopRanked:
+      '9-year CT P-2 journeyman living in Fairfield (13 min away) with portfolio photos of spotless copper boiler walls and Navien cascade setups matching MVP’s Greenwich/Westport luxury clientele.',
+    historicalSignals: [
+      '13-min commute from Fairfield',
+      'Specializes in high-end residential remodels & radiant heat',
+      'Bilingual (English/Spanish) — strong job-site leadership',
+    ],
+    equipmentMastery: ['Navien NPE-2', 'Viessmann Vitodens', 'ProPress & Sweat Copper', 'Toto/Kohler Luxury Finish', 'Flo by Moen'],
+    scoreBreakdown: [
+      { label: 'CT License & Credentials', score: 98, detail: 'Active CT P-2 (#PLM.0289412)' },
+      { label: 'Craftsmanship & Luxury Home Fit', score: 97, detail: '9 yrs custom Fairfield & Westport homes' },
+      { label: 'Historical Retention Predictor', score: 93, detail: 'Only 2 employers in 9 years' },
+      { label: 'Homeowner Communication Fit', score: 92, detail: 'Polite, detail-oriented, punctual' },
+    ],
+    screeningQA: [
+      {
+        question: 'Active Connecticut P-2 or P-1 plumbing license?',
+        answer: 'Yes — CT P-2 active since 2019 (#PLM.0289412).',
+        passed: true,
+      },
+      {
+        question: 'Experience with boilers, tankless water heaters & finish fixtures?',
+        answer: '9 yrs installing Navien/Rinnai tankless, cast-iron & condensing boilers, luxury baths.',
+        passed: true,
+      },
+      {
+        question: 'What CT town do you live in and how soon could you start?',
+        answer: 'Fairfield (Stratfield area — 13 mins to Unity Rd). 2 weeks notice.',
+        passed: true,
+      },
+    ],
+    phone: '(203) 555-0163',
+    email: 'cmendoza.plumbing@gmail.com',
+    lastActive: '1 hr ago',
+    availability: 'Texted Matt — waiting on 5:15 PM callback',
+  },
+  {
+    id: 'cand-4',
+    name: 'Tyler Brennan',
+    initials: 'TB',
+    roleApplied: 'HVAC & Hydronics Helper / Registered Apprentice',
+    jobId: 'job-apprentice',
+    town: 'Stratford, CT',
+    commuteMinutes: 12,
+    yearsExp: 1.5,
+    licenseBadge: 'EPA 608 Univ. · OSHA-10',
+    epaCertified: true,
+    sourcePlatform: 'Reddit',
+    sourceGroup: 'r/Connecticut',
+    matchScore: 91,
+    predictedRetention: '3.6 yrs (87% conf.)',
+    callbackRisk: 'Low',
+    stage: 'Top Match',
+    whyTopRanked:
+      'Porter & Chester (Stratford) Honor Grad with EPA 608 Universal + 18 months residential install helper experience. Already owns hand tools, lives 12 min away, and wants an official CTDOL S-2 sponsor.',
+    historicalSignals: [
+      'Porter & Chester Stratford grad (top 10% attendance)',
+      'Already holds EPA 608 Universal + OSHA-10',
+      '12-min commute to Trumbull shop',
+    ],
+    equipmentMastery: ['Duct Fabrication', 'Brazing & Vacuum Pulls', 'PM Tune-Ups', 'Condensate & Line Sets'],
+    scoreBreakdown: [
+      { label: 'Trade Readiness & Certs', score: 94, detail: 'EPA 608 Universal + OSHA-10 + 900 school hours' },
+      { label: 'Coachability & Reliability', score: 93, detail: 'Zero missed shifts in 18 mos install work' },
+      { label: 'Historical Retention Predictor', score: 89, detail: 'Apprentices sponsored for S-2 stay 3.5+ yrs' },
+      { label: 'Commute & Punctuality', score: 90, detail: '12 mins from Stratford; clean license' },
+    ],
+    screeningQA: [
+      {
+        question: 'Trade school or prior helper hours?',
+        answer: 'Porter & Chester Stratford HVAC grad + 18 months residential install helper.',
+        passed: true,
+      },
+      {
+        question: 'EPA 608 certification or OSHA-10 card?',
+        answer: 'Both — EPA 608 Universal and OSHA-10.',
+        passed: true,
+      },
+      {
+        question: 'Reliable commute to 383 Unity Rd, Trumbull by 7:00 AM?',
+        answer: 'Yes, 12 minutes from Stratford with my own pickup truck.',
+        passed: true,
+      },
+    ],
+    phone: '(203) 555-0184',
+    email: 'tyler.brennan.ct@gmail.com',
+    lastActive: '2 hrs ago',
+    availability: 'Ready to start immediately',
+  },
+  {
+    id: 'cand-5',
+    name: 'Anthony DeLuca',
+    initials: 'AD',
+    roleApplied: 'Licensed HVAC Service Technician (CT S-2 / D-2)',
+    jobId: 'job-hvac-s2',
+    town: 'Trumbull, CT',
+    commuteMinutes: 6,
+    yearsExp: 11,
+    licenseBadge: 'CT S-2 + B-2 Active',
+    epaCertified: true,
+    sourcePlatform: 'LinkedIn',
+    sourceGroup: 'LinkedIn · Matt Villegas Post',
+    matchScore: 93,
+    predictedRetention: '4.8 yrs (95% conf.)',
+    callbackRisk: 'Very Low',
+    stage: 'Phone Screen',
+    whyTopRanked:
+      'Lives right in Trumbull (6 mins from shop), holds dual CT S-2 & B-2 licenses with 11 yrs commercial/residential hydronics & oil/gas experience. Saw Matt’s 4th-gen founder post on LinkedIn.',
+    historicalSignals: [
+      'Lives in Trumbull (6 min to 383 Unity Rd)',
+      'Dual S-2 + B-2 covers oil, gas, boilers & A/C',
+      'Senior mentor potential for apprentices',
+    ],
+    equipmentMastery: ['Burnham & Buderus Boilers', 'Oil & Gas Burners', 'Commercial RTUs', 'Mitsubishi VRF'],
+    scoreBreakdown: [
+      { label: 'CT License & EPA Credentials', score: 100, detail: 'Dual CT S-2 & B-2 + EPA Universal' },
+      { label: 'Diagnostic Independence & Craft', score: 95, detail: '11 yrs senior troubleshooting; trains junior techs' },
+      { label: 'Historical Retention Predictor', score: 92, detail: 'Lives in Trumbull — wants to stop driving to Stamford' },
+      { label: 'Compensation Alignment', score: 86, detail: 'Looking for $50–$54/hr (within top of MVP band)' },
+    ],
+    screeningQA: [
+      {
+        question: 'Active CT S-2, D-2, or B-2 license and EPA 608 Universal?',
+        answer: 'Both CT S-2 and B-2 active, plus EPA 608 Universal.',
+        passed: true,
+      },
+      {
+        question: 'Years of independent residential boiler, heat pump & A/C diagnostics?',
+        answer: '11 years — oil/gas boilers, hydro-air, central A/C, and heat pumps.',
+        passed: true,
+      },
+      {
+        question: 'Commute town & clean CT driving record?',
+        answer: 'Trumbull (Nichols section — 6 mins away). Clean driving record.',
+        passed: true,
+      },
+      {
+        question: 'Comfortable in a craft-first shop without pushy sales quotas?',
+        answer: 'Prefer it. I know MVP’s trucks around town and respect your work.',
+        passed: true,
+      },
+    ],
+    phone: '(203) 555-0129',
+    email: 'adeluca.hvac@outlook.com',
+    lastActive: '3 hrs ago',
+    availability: 'Confidential evening call Thu at 6:00 PM',
+  },
+  {
+    id: 'cand-6',
+    name: 'Jordan Okafor',
+    initials: 'JO',
+    roleApplied: 'Licensed Journeyman Plumber (CT P-2)',
+    jobId: 'job-plumber-p2',
+    town: 'Milford, CT',
+    commuteMinutes: 19,
+    yearsExp: 5,
+    licenseBadge: 'CT P-2 Active · #PLM.0294108',
+    epaCertified: false,
+    sourcePlatform: 'Facebook',
+    sourceGroup: 'Plumbing Nation',
+    matchScore: 88,
+    predictedRetention: '3.5 yrs (85% conf.)',
+    callbackRisk: 'Low',
+    stage: 'Top Match',
+    whyTopRanked:
+      '5-year CT P-2 journeyman from Milford (19 min commute), strong residential service & drain diagnostics, zero callbacks last quarter, actively seeking steady Mon–Fri 7–5 hours.',
+    historicalSignals: [
+      '19-min commute via Route 15',
+      'Clean service van habits + ServiceTitan proficiency',
+      'Strong residential customer ratings',
+    ],
+    equipmentMastery: ['Bradford White Water Heaters', 'Well & Booster Pumps', 'Sewer Camera Diagnostics', 'PEX-A Uponor'],
+    scoreBreakdown: [
+      { label: 'CT License & Credentials', score: 95, detail: 'Active CT P-2' },
+      { label: 'Craftsmanship & Luxury Home Fit', score: 86, detail: '5 yrs residential service & light remodel' },
+      { label: 'Historical Retention Predictor', score: 85, detail: '19-min commute; steady 4-yr tenure at prior shop' },
+      { label: 'Homeowner Communication Fit', score: 88, detail: 'Friendly, organized, strong reviews' },
+    ],
+    screeningQA: [
+      {
+        question: 'Active Connecticut P-2 or P-1 plumbing license?',
+        answer: 'Yes — CT P-2 active (#PLM.0294108).',
+        passed: true,
+      },
+      {
+        question: 'Experience with boilers, tankless water heaters & finish fixtures?',
+        answer: '5 yrs residential service, water heaters, baseboard zones, fixtures.',
+        passed: true,
+      },
+      {
+        question: 'What CT town do you live in and how soon could you start?',
+        answer: 'Milford, CT (19 mins). 2 weeks notice.',
+        passed: true,
+      },
+    ],
+    phone: '(203) 555-0177',
+    email: 'jokafor.plumb@gmail.com',
+    lastActive: '5 hrs ago',
+    availability: 'Can chat Friday morning',
+  },
+];
+
+export const INITIAL_CONVERSATIONS: ConversationThread[] = [
+  {
+    id: 'conv-1',
+    candidateId: 'cand-1',
+    candidateName: 'Mike Russo',
+    candidateInitials: 'MR',
+    candidateTown: 'Shelton, CT (11 min)',
+    matchScore: 97,
+    jobId: 'job-hvac-s2',
+    jobTitle: 'Licensed HVAC Service Technician (CT S-2 / D-2)',
+    primaryChannel: 'SMS',
+    sourceGroup: 'Shelton, CT Community Group',
+    unreadCount: 2,
+    lastMessagePreview: 'Hey Matt, my sister tagged me on the Shelton FB group. I have my CT S-2 and live off Huntington St...',
+    lastTimestamp: '14m ago',
+    screeningQA: [
+      {
+        question: 'Active CT S-2, D-2, or B-2 license + EPA 608?',
+        answer: 'Yes — CT S-2 (#HTG.0418291) + EPA 608 Universal',
+        verified: true,
+      },
+      {
+        question: 'Years of independent boiler, heat pump & A/C diagnostics?',
+        answer: '8 yrs Fairfield & New Haven County residential service',
+        verified: true,
+      },
+      {
+        question: 'Commute town to Trumbull & driving record?',
+        answer: 'Shelton, CT (11 min via Rt 8) · Clean CT license',
+        verified: true,
+      },
+      {
+        question: 'Craft-first residential shop (no pushy sales scripts)?',
+        answer: '100% — leaving a PE-owned shop specifically for this',
+        verified: true,
+      },
+    ],
+    messages: [
+      {
+        id: 'm-1',
+        sender: 'candidate',
+        channel: 'Facebook',
+        text: 'Saw your post in Shelton, CT Community Group — my sister tagged me. Do you guys actually do real boiler/heat pump troubleshooting or is it a private-equity sales mill?',
+        timestamp: 'Yesterday · 6:42 PM',
+      },
+      {
+        id: 'm-2',
+        sender: 'ai-auto',
+        channel: 'SMS',
+        text: 'Hi Mike — Matt’s hiring assistant at MVP Plumbing & Heating (Trumbull) here! 100% 4th-gen family owned, zero PE, zero sales quotas. Quick 4-question check sent so Matt can call you directly.',
+        timestamp: 'Yesterday · 6:43 PM',
+      },
+      {
+        id: 'm-3',
+        sender: 'candidate',
+        channel: 'SMS',
+        text: 'Awesome, just submitted all 4 screening answers. I hold my CT S-2 (#HTG.0418291) and EPA Universal, 8 yrs residential service.',
+        timestamp: 'Today · 8:05 AM',
+      },
+      {
+        id: 'm-4',
+        sender: 'candidate',
+        channel: 'SMS',
+        text: 'Hey Matt, I live off Huntington St in Shelton (11 min from Unity Rd). Could I swing by the shop tomorrow morning around 7:30 AM for a quick coffee before routes roll?',
+        timestamp: '14m ago',
+      },
+    ],
+    suggestedReplies: [
+      'Hey Mike! Matt here — 7:30 AM tomorrow at 383 Unity Rd works great. Coffee will be hot and I’ll walk you through a truck.',
+      'Love your background Mike. Let’s do a quick 10-min call at 4:45 PM today before tomorrow morning’s shop visit?',
+    ],
+  },
+  {
+    id: 'conv-2',
+    candidateId: 'cand-2',
+    candidateName: 'Devon Kowalski',
+    candidateInitials: 'DK',
+    candidateTown: 'Monroe, CT (9 min)',
+    matchScore: 94,
+    jobId: 'job-hvac-s2',
+    jobTitle: 'Licensed HVAC Service Technician (CT S-2 / D-2)',
+    primaryChannel: 'Reddit',
+    sourceGroup: 'r/HVAC',
+    unreadCount: 1,
+    lastMessagePreview: 'Appreciate the transparent pay band on r/HVAC. What does the winter on-call rotation look like?',
+    lastTimestamp: '42m ago',
+    screeningQA: [
+      {
+        question: 'Active CT S-2, D-2, or B-2 license + EPA 608?',
+        answer: 'Active CT D-2 (#HTG.0429104) + EPA 608 Universal',
+        verified: true,
+      },
+      {
+        question: 'Years of independent boiler, heat pump & A/C diagnostics?',
+        answer: '6 yrs residential service, heat pumps & hydronic zoning',
+        verified: true,
+      },
+      {
+        question: 'Commute town to Trumbull & driving record?',
+        answer: 'Monroe, CT (9 min via Rt 25) · Zero tickets/points',
+        verified: true,
+      },
+      {
+        question: 'Craft-first residential shop (no pushy sales scripts)?',
+        answer: 'Yes — wants technical diagnostics, not pushy replacement pitches',
+        verified: true,
+      },
+    ],
+    messages: [
+      {
+        id: 'm-21',
+        sender: 'candidate',
+        channel: 'Reddit',
+        text: 'Saw your thread in r/HVAC. Refreshing to see a Fairfield County shop actually post hourly rates ($42–$54/hr) and admit they’re not PE-owned.',
+        timestamp: 'Today · 9:18 AM',
+      },
+      {
+        id: 'm-22',
+        sender: 'ai-auto',
+        channel: 'Reddit',
+        text: 'Thanks Devon! Captured your CT D-2 & Monroe location in Matt’s dashboard. Feel free to drop any questions right here or text (203) 443-6685.',
+        timestamp: 'Today · 9:19 AM',
+      },
+      {
+        id: 'm-23',
+        sender: 'candidate',
+        channel: 'Reddit',
+        text: 'Appreciate the transparent pay band on r/HVAC. What does the winter on-call rotation look like, and do you stock parts on the vans so I’m not burning 2 hours at supply houses?',
+        timestamp: '42m ago',
+      },
+    ],
+    suggestedReplies: [
+      'Hey Devon — Matt here. On-call is 1 week every 5 weeks (no-heat emergencies only) and every Sprinter is heavily stocked so you’re not living at F.W. Webb. Free for a quick call at 4:30 PM?',
+      'Great question Devon. Rotating 1-in-5 on-call, fully stocked vans, and Monroe is literally 9 mins from our Unity Rd shop. Want to grab a quick call after your last stop today?',
+    ],
+  },
+  {
+    id: 'conv-3',
+    candidateId: 'cand-5',
+    candidateName: 'Anthony DeLuca',
+    candidateInitials: 'AD',
+    candidateTown: 'Trumbull, CT (6 min)',
+    matchScore: 93,
+    jobId: 'job-hvac-s2',
+    jobTitle: 'Licensed HVAC Service Technician (CT S-2 / D-2)',
+    primaryChannel: 'Email',
+    sourceGroup: 'LinkedIn · Matt Villegas Post',
+    unreadCount: 0,
+    lastMessagePreview: 'Saw your LinkedIn post about 4th-gen craft. I live in Nichols (Trumbull) and hold both S-2 & B-2.',
+    lastTimestamp: '3h ago',
+    screeningQA: [
+      {
+        question: 'Active CT S-2, D-2, or B-2 license + EPA 608?',
+        answer: 'Dual CT S-2 + B-2 Active + EPA 608 Universal',
+        verified: true,
+      },
+      {
+        question: 'Years of independent boiler, heat pump & A/C diagnostics?',
+        answer: '11 yrs oil/gas boilers, hydro-air, central A/C & heat pumps',
+        verified: true,
+      },
+      {
+        question: 'Commute town to Trumbull & driving record?',
+        answer: 'Trumbull (Nichols section · 6 min) · Clean license',
+        verified: true,
+      },
+      {
+        question: 'Craft-first residential shop (no pushy sales scripts)?',
+        answer: 'Strongly prefers local family reputation over corporate metrics',
+        verified: true,
+      },
+    ],
+    messages: [
+      {
+        id: 'm-31',
+        sender: 'candidate',
+        channel: 'Email',
+        text: 'Hi Matt — saw your LinkedIn post about 4th-gen craft. I live in Nichols right here in Trumbull, hold active S-2 and B-2 licenses, and I’m tired of driving down I-95 to Stamford every morning. Keeping this confidential — free Thursday at 6 PM?',
+        timestamp: '3h ago',
+      },
+      {
+        id: 'm-32',
+        sender: 'matt',
+        channel: 'Email',
+        text: 'Hi Anthony — 100% confidential. 6 minutes from our Unity Rd shop with dual S-2/B-2 is huge. I locked Thursday 6:00 PM on my calendar and will call you directly.',
+        timestamp: '2h ago',
+      },
+    ],
+    suggestedReplies: [
+      'Confirming our confidential call for Thursday at 6:00 PM — I’ll ring you from (203) 443-6685.',
+    ],
+  },
+  {
+    id: 'conv-4',
+    candidateId: 'cand-3',
+    candidateName: 'Carlos Mendoza',
+    candidateInitials: 'CM',
+    candidateTown: 'Fairfield, CT (13 min)',
+    matchScore: 95,
+    jobId: 'job-plumber-p2',
+    jobTitle: 'Licensed Journeyman Plumber (CT P-2)',
+    primaryChannel: 'SMS',
+    sourceGroup: 'Indeed · Trumbull 06611 Feed',
+    unreadCount: 1,
+    lastMessagePreview: 'Texted over 3 photos of a Viessmann copper boiler wall I piped last month in Westport.',
+    lastTimestamp: '1h ago',
+    screeningQA: [
+      {
+        question: 'Active Connecticut P-2 or P-1 plumbing license?',
+        answer: 'Active CT P-2 (#PLM.0289412) since 2019',
+        verified: true,
+      },
+      {
+        question: 'Experience with boilers, tankless & finish fixtures?',
+        answer: '9 yrs Navien/Rinnai tankless, condensing boilers, luxury baths',
+        verified: true,
+      },
+      {
+        question: 'What CT town do you live in & availability?',
+        answer: 'Fairfield (Stratfield · 13 min) · 2 weeks notice',
+        verified: true,
+      },
+    ],
+    messages: [
+      {
+        id: 'm-41',
+        sender: 'candidate',
+        channel: 'Indeed',
+        text: 'Applied to the CT P-2 Journeyman role on Indeed. Completed all 3 screening questions.',
+        timestamp: 'Yesterday · 4:10 PM',
+      },
+      {
+        id: 'm-42',
+        sender: 'candidate',
+        channel: 'SMS',
+        text: 'Hey Matt, Carlos here from Indeed. Texted over 3 photos of a Viessmann copper boiler wall I piped last month in Westport. Would love a 10-min chat after 5:00 PM today.',
+        timestamp: '1h ago',
+      },
+    ],
+    suggestedReplies: [
+      'Carlos — that copper piping work is textbook clean. Let’s talk at 5:15 PM today, I’ll call your cell.',
+      'Awesome craftsmanship Carlos. Are you free to stop by 383 Unity Rd Friday at 7:15 AM to see our shop and trucks?',
+    ],
+  },
+  {
+    id: 'conv-5',
+    candidateId: 'cand-4',
+    candidateName: 'Tyler Brennan',
+    candidateInitials: 'TB',
+    candidateTown: 'Stratford, CT (12 min)',
+    matchScore: 91,
+    jobId: 'job-apprentice',
+    jobTitle: 'HVAC & Hydronics Helper / Registered Apprentice',
+    primaryChannel: 'Reddit',
+    sourceGroup: 'r/Connecticut',
+    unreadCount: 1,
+    lastMessagePreview: 'Saw your r/Connecticut post — do you register CTDOL hours starting month one?',
+    lastTimestamp: '2h ago',
+    screeningQA: [
+      {
+        question: 'Trade school or prior helper hours?',
+        answer: 'Porter & Chester Stratford HVAC grad + 18 mos install helper',
+        verified: true,
+      },
+      {
+        question: 'EPA 608 certification or OSHA-10 card?',
+        answer: 'Both — EPA 608 Universal + OSHA-10',
+        verified: true,
+      },
+      {
+        question: 'Commute reliably to 383 Unity Rd by 7:00 AM?',
+        answer: 'Yes — 12 mins from Stratford, own pickup truck',
+        verified: true,
+      },
+    ],
+    messages: [
+      {
+        id: 'm-51',
+        sender: 'candidate',
+        channel: 'Reddit',
+        text: 'Hey! Saw your post on r/Connecticut. I graduated from Porter & Chester in Stratford with my EPA 608 Universal and have 18 months helping on installs. Do you register CTDOL apprenticeship hours starting after a 60-day trial or month one?',
+        timestamp: '2h ago',
+      },
+    ],
+    suggestedReplies: [
+      'Hey Tyler! We register CTDOL hours right after your 30-day review so every single hour counts toward your S-2. Want to swing by Unity Rd tomorrow afternoon?',
+    ],
+  },
+];
+
+export const INITIAL_ACTIVITY_POSTS: ActivityPost[] = [
+  {
+    id: 'act-1',
+    jobId: 'job-hvac-s2',
+    jobTitle: 'Licensed HVAC Service Technician (CT S-2 / D-2)',
+    platform: 'reddit',
+    platformLabel: 'Reddit',
+    groupName: 'r/HVAC',
+    groupUrl: 'https://www.reddit.com/r/HVAC/',
+    postedAt: 'Posted 18h ago · Auto-Scheduled',
+    status: 'Trending',
+    engagementRating: 9.6,
+    views: 4820,
+    interactions: 142,
+    commentsCount: 24,
+    applicantsCount: 7,
+    qualifiedCount: 4,
+    snippet: '[Trumbull, CT] Family-owned 4th-gen shop (ZERO private equity) hiring CT S-2/D-2 Service Tech — $42–$54/hr + stocked Sprinter',
+    comments: [
+      {
+        id: 'c-1',
+        author: 'u/CT_Hydronics88',
+        handle: 'Verified Tech · CT',
+        timestamp: '3h ago',
+        text: 'Finally a CT contractor actually posting the hourly rate and not hiding behind "competitive pay." Are you guys running ServiceTitan or Housecall, and what’s the on-call split?',
+        sentiment: 'question',
+        replied: false,
+      },
+      {
+        id: 'c-2',
+        author: 'u/FairfieldWrench',
+        handle: 'S-2 Journeyman',
+        timestamp: '6h ago',
+        text: 'Can vouch for MVP — see their clean white vans around Trumbull & Fairfield all the time. Solid rep in the local supply houses.',
+        sentiment: 'referral',
+        replied: true,
+        replyText: 'Really appreciate the kind words! Always glad to hear that from fellow local techs.',
+      },
+      {
+        id: 'c-3',
+        author: 'u/MonroeHeatPump',
+        handle: 'D-2 Tech · Monroe CT',
+        timestamp: '9h ago',
+        text: 'DM’d you — live 9 mins away in Monroe and looking to leave a PE shop.',
+        sentiment: 'high-intent',
+        replied: true,
+        replyText: 'Got your DM Devon — just replied with Matt’s direct line!',
+      },
+    ],
+  },
+  {
+    id: 'act-2',
+    jobId: 'job-hvac-s2',
+    jobTitle: 'Licensed HVAC Service Technician (CT S-2 / D-2)',
+    platform: 'facebook',
+    platformLabel: 'Facebook Groups',
+    groupName: 'Shelton, CT Community Group',
+    groupUrl: 'https://www.facebook.com/search/groups/?q=Shelton%20CT%20Community%20Group',
+    postedAt: 'Posted 1d ago · Auto-Scheduled',
+    status: 'Trending',
+    engagementRating: 9.3,
+    views: 3190,
+    interactions: 98,
+    commentsCount: 19,
+    applicantsCount: 5,
+    qualifiedCount: 3,
+    snippet: 'Neighbors in Shelton — our 4th-generation family shop right down Route 8 in Trumbull (MVP Plumbing & Heating) is hiring a licensed HVAC tech ($42–$54/hr)...',
+    comments: [
+      {
+        id: 'c-4',
+        author: 'Lisa Russo-Keller',
+        handle: 'Shelton Resident',
+        timestamp: '16h ago',
+        text: 'Tagging my brother @Mike Russo!! You literally said last Sunday you wanted a local family shop closer to Huntington instead of driving to Norwalk.',
+        sentiment: 'referral',
+        replied: true,
+        replyText: 'Thank you Lisa! Mike already texted Matt and we’re meeting tomorrow morning!',
+      },
+      {
+        id: 'c-5',
+        author: 'Dan Kowalczyk',
+        handle: 'Shelton, CT',
+        timestamp: '5h ago',
+        text: 'Do you guys ever take on recent Lincoln Tech Shelton grads as helpers? My nephew just passed his EPA 608.',
+        sentiment: 'question',
+        replied: false,
+      },
+    ],
+  },
+  {
+    id: 'act-3',
+    jobId: 'job-hvac-s2',
+    jobTitle: 'Licensed HVAC Service Technician (CT S-2 / D-2)',
+    platform: 'facebook',
+    platformLabel: 'Facebook Groups',
+    groupName: 'Trumbull Community Board',
+    groupUrl: 'https://www.facebook.com/search/groups/?q=Trumbull%20Community%20Board',
+    postedAt: 'Posted 1d ago · Auto-Scheduled',
+    status: 'Live',
+    engagementRating: 8.9,
+    views: 2640,
+    interactions: 76,
+    commentsCount: 14,
+    applicantsCount: 3,
+    qualifiedCount: 2,
+    snippet: 'Trumbull neighbors! MVP Plumbing & Heating (383 Unity Rd) is growing — if you know a sharp licensed HVAC tech or plumber tired of long commutes...',
+    comments: [
+      {
+        id: 'c-6',
+        author: 'Karen M.',
+        handle: 'Trumbull Homeowner',
+        timestamp: '11h ago',
+        text: 'Matt & his crew replaced our boiler last winter — cleanest work I’ve ever seen. Shared this to my husband’s buddy in Monroe!',
+        sentiment: 'referral',
+        replied: false,
+      },
+    ],
+  },
+  {
+    id: 'act-4',
+    jobId: 'job-plumber-p2',
+    jobTitle: 'Licensed Journeyman Plumber (CT P-2)',
+    platform: 'indeed',
+    platformLabel: 'Indeed',
+    groupName: 'Indeed · Trumbull 06611 Sponsored + Organic',
+    groupUrl: 'https://www.indeed.com/jobs?q=Plumber&l=Trumbull%2C+CT',
+    postedAt: 'Posted 2d ago · Algorithm Tuned',
+    status: 'Live',
+    engagementRating: 8.7,
+    views: 1940,
+    interactions: 64,
+    commentsCount: 0,
+    applicantsCount: 11,
+    qualifiedCount: 4,
+    snippet: 'Licensed Journeyman Plumber (CT P-2) — $40–$50/hr · Take-Home Sprinter · Mon–Fri 7–5 · Trumbull, CT',
+    comments: [],
+  },
+  {
+    id: 'act-5',
+    jobId: 'job-apprentice',
+    jobTitle: 'HVAC & Hydronics Helper / Registered Apprentice',
+    platform: 'reddit',
+    platformLabel: 'Reddit',
+    groupName: 'r/Connecticut',
+    groupUrl: 'https://www.reddit.com/r/Connecticut/',
+    postedAt: 'Posted 2d ago · Auto-Scheduled',
+    status: 'Live',
+    engagementRating: 9.1,
+    views: 6410,
+    interactions: 189,
+    commentsCount: 31,
+    applicantsCount: 9,
+    qualifiedCount: 5,
+    snippet: 'Fairfield County trade opportunity: Trumbull family plumbing/HVAC shop sponsoring CTDOL apprentice hours ($23–$29/hr)',
+    comments: [
+      {
+        id: 'c-7',
+        author: 'u/StratfordTech2026',
+        handle: 'Porter & Chester Grad',
+        timestamp: '4h ago',
+        text: 'This is literally what half this sub asks for every week — a real CT contractor willing to sign CTDOL apprentice cards. Sending my info now!',
+        sentiment: 'high-intent',
+        replied: false,
+      },
+    ],
+  },
+  {
+    id: 'act-6',
+    jobId: 'job-hvac-s2',
+    jobTitle: 'Licensed HVAC Service Technician (CT S-2 / D-2)',
+    platform: 'linkedin',
+    platformLabel: 'LinkedIn',
+    groupName: 'LinkedIn · Matt Villegas Founder Feed',
+    groupUrl: 'https://www.linkedin.com',
+    postedAt: 'Posted 3d ago · Founder Voice',
+    status: 'Refresh Ready',
+    engagementRating: 8.4,
+    views: 2150,
+    interactions: 53,
+    commentsCount: 8,
+    applicantsCount: 4,
+    qualifiedCount: 2,
+    snippet: 'My great-grandfather started in this trade in 1923. Today private equity is buying up half the HVAC vans in Fairfield County—and good techs are miserable...',
+    comments: [
+      {
+        id: 'c-8',
+        author: 'Anthony DeLuca',
+        handle: 'Senior HVAC Tech · Trumbull, CT',
+        timestamp: '1d ago',
+        text: 'Spot on Matt. Sent you an email — live right in Nichols and tired of the Stamford commute.',
+        sentiment: 'high-intent',
+        replied: true,
+        replyText: 'Great connecting Anthony — looking forward to our call Thursday!',
+      },
+    ],
+  },
+];
+
+export const INITIAL_TASKS: TodoTask[] = [
+  {
+    id: 'task-1',
+    title: 'Reply to Mike Russo’s SMS — confirm 7:30 AM shop coffee tomorrow',
+    category: 'sms-inbound',
+    channelLabel: 'Texted Matt (SMS)',
+    candidateName: 'Mike Russo',
+    candidateTown: 'Shelton, CT (11 min)',
+    matchScore: 97,
+    jobTitle: 'Licensed HVAC Service Tech (S-2 / D-2)',
+    contactInfo: '(203) 555-0148',
+    contextNote: 'Texted 14m ago asking to visit 383 Unity Rd tomorrow at 7:30 AM before routes roll.',
+    receivedAgo: '14m ago',
+    dueLabel: 'Today · ASAP',
+    priority: 'Urgent',
+    assignee: 'Matt Villegas',
+    completed: false,
+  },
+  {
+    id: 'task-2',
+    title: 'Call Carlos Mendoza after 5:00 PM (sent Viessmann boiler photos)',
+    category: 'call',
+    channelLabel: 'Call Back · Texted Matt',
+    candidateName: 'Carlos Mendoza',
+    candidateTown: 'Fairfield, CT (13 min)',
+    matchScore: 95,
+    jobTitle: 'Licensed Journeyman Plumber (P-2)',
+    contactInfo: '(203) 555-0163',
+    contextNote: 'Texted 3 clean copper boiler photos via SMS and requested a 10-min phone screen at 5:15 PM.',
+    receivedAgo: '1h ago',
+    dueLabel: 'Today · 5:15 PM',
+    priority: 'Urgent',
+    assignee: 'Matt Villegas',
+    completed: false,
+  },
+  {
+    id: 'task-3',
+    title: 'Answer Devon Kowalski’s Reddit message about winter on-call & van stock',
+    category: 'message-inbound',
+    channelLabel: 'Messaged on r/HVAC',
+    candidateName: 'Devon Kowalski',
+    candidateTown: 'Monroe, CT (9 min)',
+    matchScore: 94,
+    jobTitle: 'Licensed HVAC Service Tech (S-2 / D-2)',
+    contactInfo: '(203) 555-0192',
+    contextNote: 'Active CT D-2 living 9 mins away in Monroe — ready for a quick phone chat at 4:30 PM.',
+    receivedAgo: '42m ago',
+    dueLabel: 'Today · 4:30 PM',
+    priority: 'Today',
+    assignee: 'Matt Villegas',
+    completed: false,
+  },
+  {
+    id: 'task-4',
+    title: 'Reply to Dan Kowalczyk’s comment on Shelton Facebook Group (EPA 608 nephew)',
+    category: 'message-inbound',
+    channelLabel: 'Commented on Facebook',
+    candidateName: 'Dan Kowalczyk (Referral)',
+    candidateTown: 'Shelton, CT',
+    matchScore: 86,
+    jobTitle: 'HVAC & Hydronics Helper / Apprentice',
+    contactInfo: 'Shelton, CT Community Group',
+    contextNote: 'Nephew just passed EPA 608 at Lincoln Tech Shelton — send Apprentice link.',
+    receivedAgo: '5h ago',
+    dueLabel: 'Today · 6:00 PM',
+    priority: 'Today',
+    assignee: 'Sarah (Office)',
+    completed: false,
+  },
+  {
+    id: 'task-5',
+    title: 'Send confidential calendar invite & pay summary to Anthony DeLuca',
+    category: 'email',
+    channelLabel: 'Email Follow-Up',
+    candidateName: 'Anthony DeLuca',
+    candidateTown: 'Trumbull, CT (6 min)',
+    matchScore: 93,
+    jobTitle: 'Licensed HVAC Service Tech (S-2 / D-2)',
+    contactInfo: 'adeluca.hvac@outlook.com',
+    contextNote: 'Dual CT S-2 & B-2 living in Nichols — confidential call booked Thu 6:00 PM.',
+    receivedAgo: '3h ago',
+    dueLabel: 'Tomorrow · 10:00 AM',
+    priority: 'This Week',
+    assignee: 'Matt Villegas',
+    completed: false,
+  },
+  {
+    id: 'task-6',
+    title: 'Text Tyler Brennan (r/Connecticut) to schedule Unity Rd apprentice meet',
+    category: 'sms-inbound',
+    channelLabel: 'Messaged on r/Connecticut',
+    candidateName: 'Tyler Brennan',
+    candidateTown: 'Stratford, CT (12 min)',
+    matchScore: 91,
+    jobTitle: 'HVAC & Hydronics Helper / Apprentice',
+    contactInfo: '(203) 555-0184',
+    contextNote: 'Porter & Chester Stratford grad with EPA 608 — asked when CTDOL hours start.',
+    receivedAgo: '2h ago',
+    dueLabel: 'Tomorrow · 1:00 PM',
+    priority: 'This Week',
+    assignee: 'Sarah (Office)',
+    completed: false,
+  },
+];
+
+export const LIGHTBULB_GUIDES: Record<string, LightBulbGuide> = {
+  studio: {
+    tabId: 'studio',
+    screenName: 'Job Studio · Auto-Distribute',
+    headline: 'Turn 1 LinkedIn Job Post into Platform-Perfect Local Campaigns',
+    summary:
+      'Instead of copy-pasting the same stiff job ad everywhere (which gets ignored or removed by moderators), paste your LinkedIn job description once here. Our AI agents automatically rewrite it for each platform’s algorithm and match it to real Trumbull, Shelton, Monroe, and Connecticut trade communities.',
+    responsibilities: [
+      {
+        title: 'LinkedIn Paste Field & Demo Mode',
+        description:
+          'Click inside the paste box or pick a role preset to watch all 5 backend AI agents parse licenses, map local groups, and craft platform-native wording live.',
+      },
+      {
+        title: 'Platform-Organized Copy Tabs',
+        description:
+          'Switch between Reddit, Facebook Groups, Indeed, LinkedIn, and CT Local Trade Boards. Every post shows WHY its tone, keywords, and formatting thrive on that platform.',
+      },
+      {
+        title: 'Verified Local CT Communities',
+        description:
+          'Toggle real groups (like r/HVAC, r/Connecticut, Trumbull Community Board, Shelton Community Group) on or off, then copy or auto-schedule in one click.',
+      },
+    ],
+    bottleneckTip:
+      'Great HVAC techs rarely browse job boards—they hang out in r/HVAC and get tagged by family in Trumbull/Shelton Facebook groups. Speaking each group’s native language multiplies qualified local leads.',
+    quickActionLabel: 'Run Live Agent Automation Now',
+  },
+  candidates: {
+    tabId: 'candidates',
+    screenName: 'Candidates · AI Talent Radar',
+    headline: 'Instantly Spot A-Player Techs & See Exactly Why They Ranked #1',
+    summary:
+      'Stop sorting through 40 unqualified resumes after a 10-hour workday. This screen scores every applicant using MVP’s screening rules plus historical Fairfield County HVAC data (CT S-2/D-2/P-2 licenses, commute minutes to Unity Rd, diagnostic independence, and retention predictors).',
+    responsibilities: [
+      {
+        title: 'Historical HVAC Hiring DNA',
+        description:
+          'Top bar highlights proven local patterns—such as why techs commuting under 22 minutes to Trumbull stay 2.4x longer.',
+      },
+      {
+        title: 'Ranked Candidate Queue',
+        description:
+          'Sorted highest-match first with verified CT license badges, commute time, source group, and plain-English reasoning.',
+      },
+      {
+        title: 'Candidate Intelligence Panel',
+        description:
+          'Click any person to inspect weighted score bars, equipment mastery (Viessmann, Mitsubishi, Navien), screening answers, and 1-click call/text/task triggers.',
+      },
+    ],
+    bottleneckTip:
+      'Calling a 95+ match tech within 30 minutes increases hire acceptance by 3x—especially when they are leaving a private-equity shop.',
+    quickActionLabel: 'Inspect #1 Ranked Candidate',
+  },
+  messages: {
+    tabId: 'messages',
+    screenName: 'Messages · Job-Grouped Inbox',
+    headline: 'Every Text, Email & Group DM Organized by Job Listing + Screening Q&A',
+    summary:
+      'No more hunting across Facebook Messenger, Indeed, Reddit DMs, Gmail, and your cell phone. Every candidate conversation is grouped cleanly under the exact job listing they applied for—with their exact screening questions and answers pinned right at the top.',
+    responsibilities: [
+      {
+        title: 'Filter by Job Listing',
+        description:
+          'Switch between your HVAC S-2 Tech, Journeyman Plumber P-2, and Apprentice listings so applicants never blur together.',
+      },
+      {
+        title: 'Pinned Screening Q&A Card',
+        description:
+          'Before you spend a second replying, immediately verify their CT license, years of experience, and commute town right above the chat.',
+      },
+      {
+        title: '1-Click AI Smart Replies & Task Handoff',
+        description:
+          'Use ready-made Matt-voice replies to book a 7:30 AM coffee at 383 Unity Rd, or push any conversation to your To-Do Call list.',
+      },
+    ],
+    bottleneckTip:
+      'Having every candidate’s screening answers pinned above their text saves 15+ minutes of back-and-forth phone tag per applicant.',
+    quickActionLabel: 'Jump to Unread SMS from Mike Russo',
+  },
+  activity: {
+    tabId: 'activity',
+    screenName: 'Activity · Post Engagement & Comments',
+    headline: 'Track Engagement Ratings, Interactions & Live Comments Across Every Group',
+    summary:
+      'See exactly which subreddits, Facebook groups, and job boards are bringing real licensed technicians—and which posts need a refresh. Read and reply to real community comments (like neighbors tagging their HVAC brother!) without opening 6 different apps.',
+    responsibilities: [
+      {
+        title: 'Engagement Rating (0–10 Scale)',
+        description:
+          'Scores each post on local reach, comment velocity, and qualified-applicant ratio so you double down on winning channels.',
+      },
+      {
+        title: 'Views, Interactions & Qualified Leads',
+        description:
+          'Compare organic CT groups side-by-side against paid Indeed ads to track real hiring ROI.',
+      },
+      {
+        title: 'Live Comments & One-Click Replies',
+        description:
+          'Expand any post to answer technical questions (like on-call rotation or van stock) directly—fast owner replies boost algorithm reach.',
+      },
+    ],
+    bottleneckTip:
+      'Replying publicly within 2 hours to a tech’s comment on r/HVAC or Facebook signals trust to dozens of silent lurkers reading the thread.',
+    quickActionLabel: 'View Unanswered Community Comments',
+  },
+  tasks: {
+    tabId: 'tasks',
+    screenName: 'To-Do Tasks · Calls, Texts & Follow-Ups',
+    headline: 'Never Miss Who Texted You, Who Messaged You, or Who Needs a Callback',
+    summary:
+      'Built for an owner running routes and job sites. Every inbound text (SMS), social message, callback request, and email follow-up is organized into a clean daily checklist you can assign to yourself or the Trumbull office.',
+    responsibilities: [
+      {
+        title: 'Who Texted / Messaged Filters',
+        description:
+          'One-click tabs separate inbound SMS texts, social/board messages, outbound calls to make, and emails so urgent leads stay on top.',
+      },
+      {
+        title: 'Assign & Prioritize',
+        description:
+          'Delegate routine apprentice scheduling to Sarah (Office) while keeping senior S-2/P-2 calls assigned directly to Matt.',
+      },
+      {
+        title: 'Instant Add & Complete',
+        description:
+          'Log a new call, text, or email task in 5 seconds and check items off as you finish between jobs.',
+      },
+    ],
+    bottleneckTip:
+      'Most small contractors lose great techs simply because a Friday text got buried under customer calls. This queue keeps A-players front and center.',
+    quickActionLabel: 'Filter Urgent Texts to Reply Now',
+  },
+  pulse: {
+    tabId: 'pulse',
+    screenName: 'Hiring Pulse · Bottleneck Command Center',
+    headline: 'Executive View of Pipeline Health, CT Wage Benchmarks & Interviews',
+    summary:
+      'Your 30-second morning snapshot of MVP Plumbing & Heating’s entire hiring engine: active funnel conversion, Fairfield County wage & license benchmarks (so you never lose a licensed tech over $2/hr), and this week’s scheduled Unity Rd interviews.',
+    responsibilities: [
+      {
+        title: 'Funnel Velocity & Time-to-Hire',
+        description:
+          'Tracks how fast pasted LinkedIn roles turn into licensed techs sitting at 383 Unity Rd for interviews.',
+      },
+      {
+        title: 'Fairfield County CT Wage Benchmark',
+        description:
+          'Compares MVP’s pay & take-home van package against local Trumbull, Stamford, and Bridgeport averages for S-2, D-2, and P-2 techs.',
+      },
+      {
+        title: 'Upcoming Interviews & Ride-Alongs',
+        description:
+          'See every confirmed shop coffee, confidential phone screen, and truck ride-along on one clean timeline.',
+      },
+    ],
+    bottleneckTip:
+      'Review this tab every Monday at 7:00 AM to keep a warm bench of licensed local talent before peak summer A/C and winter no-heat rushes hit.',
+    quickActionLabel: 'Go Back to Job Studio',
+  },
+};
